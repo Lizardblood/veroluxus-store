@@ -1,0 +1,149 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { ExternalLink, RefreshCw, AlertTriangle, Check, Copy } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { money, img } from "@/lib/store";
+import { Logo } from "@/components/brand";
+import { useToast } from "@/hooks/use-toast";
+
+const API_BASE = "__PORT_5000__".startsWith("__") ? "" : "__PORT_5000__";
+async function adminFetch(key: string, method: string, url: string, body?: any) {
+  const r = await fetch(`${API_BASE}${url}`, { method, headers: { "Content-Type": "application/json", "x-admin-key": key }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.message || r.statusText);
+  return j;
+}
+const STATUS: Record<string, string> = { paid: "To place", placed: "Placed at RMF", shipped: "Shipped", delivered: "Delivered", cancelled: "Cancelled" };
+const COLOR: Record<string, string> = { paid: "gold-bg", placed: "bg-[#5B1FA6] text-white", shipped: "bg-emerald-600/80 text-white", delivered: "bg-white/15", cancelled: "bg-red-900/60" };
+
+export default function Admin() {
+  const [key, setKey] = useState("");
+  const [input, setInput] = useState("");
+  const [tab, setTab] = useState("paid");
+  const { toast } = useToast();
+  const login = useMutation({
+    mutationFn: async () => (await apiRequest("POST", "/api/admin/login", { key: input })).json(),
+    onSuccess: () => setKey(input), onError: () => toast({ title: "Wrong password", variant: "destructive" }),
+  });
+  const { data, refetch, isFetching } = useQuery<any>({ queryKey: ["admin", key], enabled: !!key, queryFn: () => adminFetch(key, "GET", "/api/admin/overview"), refetchInterval: 30000 });
+  const act = useMutation({
+    mutationFn: ({ id, ...b }: any) => adminFetch(key, "POST", `/api/admin/orders/${id}`, b),
+    onSuccess: () => refetch(), onError: (e: any) => toast({ title: e.message, variant: "destructive" }),
+  });
+  const sync = useMutation({ mutationFn: () => adminFetch(key, "POST", "/api/admin/sync"), onSuccess: (r) => { toast({ title: `Catalog synced: ${r.count} products` }); refetch(); queryClient.invalidateQueries(); }, onError: (e: any) => toast({ title: "Sync failed", description: e.message, variant: "destructive" }) });
+  const [pr, setPr] = useState<any>(null);
+  const savePricing = useMutation({ mutationFn: () => adminFetch(key, "POST", "/api/admin/pricing", pr), onSuccess: () => { toast({ title: "Prices updated across the catalog" }); refetch(); queryClient.invalidateQueries(); } });
+
+  if (!key) return (
+    <div className="max-w-sm mx-auto py-24 px-4">
+      <div className="text-center"><Logo /></div>
+      <h1 className="font-display text-lg text-center mt-8">Owner dashboard</h1>
+      <form onSubmit={(e) => { e.preventDefault(); login.mutate(); }} className="mt-6 space-y-3">
+        <input type="password" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Owner password" className="w-full h-12 rounded-xl bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none focus:ring-[#E3B651]" data-testid="input-admin-password" />
+        <button className="gold-bg w-full h-12 rounded-full font-semibold" data-testid="button-admin-login">Sign in</button>
+      </form>
+    </div>
+  );
+  if (!data) return <div className="py-24 text-center text-white/50">Loading…</div>;
+  const p = pr || data.pricing;
+  const orders = data.orders.filter((o: any) => tab === "all" || o.status === tab);
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-xl gold-text">Owner dashboard</h1>
+        <button onClick={() => refetch()} className="text-sm text-white/60 inline-flex items-center gap-1.5 hover:text-white" data-testid="button-refresh"><RefreshCw size={14} className={isFetching ? "animate-spin" : ""} /> Refresh</button>
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-6">
+        {[["Orders to place", data.stats.toPlace, true], ["Awaiting shipment", data.stats.inTransit], ["Revenue", money(data.stats.revenue)], ["Est. profit", money(data.stats.profit)], ["Live products", data.stats.products]].map(([l, v, hi]: any) => (
+          <div key={l} className={`rounded-xl p-4 ring-1 ${hi && v ? "ring-[#E3B651] bg-[#E3B651]/10" : "ring-white/10 bg-white/[.03]"}`}><div className="text-xs text-white/55">{l}</div><div className="text-xl font-semibold mt-1" data-testid={`stat-${l}`}>{v}</div></div>
+        ))}
+      </div>
+
+      <div className="flex gap-2 mt-8 overflow-x-auto">
+        {[["paid", "To place"], ["placed", "Placed"], ["shipped", "Shipped"], ["all", "All"]].map(([v, l]) => (
+          <button key={v} onClick={() => setTab(v)} className={`px-4 h-9 rounded-full text-sm ring-1 whitespace-nowrap ${tab === v ? "gold-bg ring-transparent font-semibold" : "ring-white/15 text-white/70"}`} data-testid={`tab-${v}`}>{l}</button>
+        ))}
+      </div>
+      <div className="mt-4 space-y-4">
+        {!orders.length && <div className="rounded-xl ring-1 ring-white/10 p-10 text-center text-white/50 text-sm">{tab === "paid" ? "Nothing to place. New paid orders appear here automatically." : "No orders here yet."}</div>}
+        {orders.map((o: any) => <OrderRow key={o.id} o={o} act={(b: any) => act.mutate({ id: o.id, ...b })} busy={act.isPending} />)}
+      </div>
+
+      <div className="grid md:grid-cols-2 gap-4 mt-12">
+        <div className="rounded-2xl ring-1 ring-white/10 p-5">
+          <div className="font-display text-sm tracking-[0.15em] text-[#E3B651]">CATALOG SYNC</div>
+          <p className="text-sm text-white/60 mt-2">Products, prices and stock refresh from RMF automatically every 6 hours.</p>
+          <p className="text-xs text-white/45 mt-2">Last: {data.lastSync ? `${new Date(data.lastSync.at).toLocaleString()} · ${data.lastSync.count} products · ${data.lastSync.source}` : "never"}</p>
+          {data.lastSyncError && <p className="text-xs text-amber-400/80 mt-1">Last error {new Date(data.lastSyncError.at).toLocaleString()}: {data.lastSyncError.error}</p>}
+          <button onClick={() => sync.mutate()} disabled={sync.isPending} className="mt-4 h-10 px-5 rounded-full ring-1 ring-white/20 text-sm inline-flex items-center gap-2 hover:ring-[#E3B651]" data-testid="button-sync"><RefreshCw size={14} className={sync.isPending ? "animate-spin" : ""} /> Sync now</button>
+        </div>
+        <div className="rounded-2xl ring-1 ring-white/10 p-5">
+          <div className="font-display text-sm tracking-[0.15em] text-[#E3B651]">PRICING RULES</div>
+          <div className="grid grid-cols-2 gap-3 mt-3">
+            {[["multiplier", "Markup × RMF cost"], ["minMargin", "Min. markup $"], ["shippingFee", "Customer shipping $"], ["freeShipOver", "Free shipping over $"]].map(([k, l]) => (
+              <label key={k} className="text-xs text-white/55">{l}<input type="number" step="0.01" value={p[k]} onChange={(e) => setPr({ ...p, [k]: Number(e.target.value) })} className="mt-1 w-full h-10 rounded-lg bg-white/5 ring-1 ring-white/10 px-3 text-sm text-white outline-none" data-testid={`input-${k}`} /></label>
+            ))}
+          </div>
+          <button onClick={() => savePricing.mutate()} disabled={!pr} className="mt-4 h-10 px-5 rounded-full gold-bg text-sm font-semibold disabled:opacity-40" data-testid="button-save-pricing">Apply to all products</button>
+        </div>
+      </div>
+      <div className="rounded-2xl ring-1 ring-white/10 p-5 mt-4 text-sm">
+        <div className="font-display text-sm tracking-[0.15em] text-[#E3B651]">CONNECTIONS</div>
+        <div className="flex flex-wrap gap-x-8 gap-y-2 mt-3">
+          {[["Stripe payments", data.integrations.stripe], ["Customer emails", data.integrations.email], ["New-order alerts to you", data.integrations.ownerEmail]].map(([l, on]: any) => (
+            <span key={l} className="inline-flex items-center gap-2">{on ? <Check size={15} className="text-emerald-400" /> : <AlertTriangle size={15} className="text-amber-400" />}{l}: {on ? "on" : "not connected"}</span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function OrderRow({ o, act, busy }: any) {
+  const [rmf, setRmf] = useState(o.rmf_order || "");
+  const [trk, setTrk] = useState(o.tracking || "");
+  const [carrier, setCarrier] = useState(o.carrier || "USPS");
+  const [copied, setCopied] = useState(false);
+  const addr = `${o.name}\n${o.address1}${o.address2 ? ", " + o.address2 : ""}\n${o.city}, ${o.state} ${o.zip}\n${o.phone || ""}`.trim();
+  return (
+    <div className="rounded-2xl ring-1 ring-white/10 bg-white/[.02] p-5" data-testid={`order-${o.number}`}>
+      <div className="flex flex-wrap items-center gap-3 justify-between">
+        <div className="flex items-center gap-3"><span className="font-semibold">{o.number}</span><span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full ${COLOR[o.status]}`}>{STATUS[o.status]}</span>{o.payment_mode === "test" && <span className="text-[11px] text-[#A779F0]">preview</span>}</div>
+        <div className="text-sm"><span className="text-white/50">Collected</span> <b>{money(o.total)}</b> <span className="text-white/50 ml-3">RMF est.</span> {money(o.est_cost)} <span className="text-emerald-400 ml-2">+{money(o.total - o.est_cost)}</span></div>
+      </div>
+      {o.issues.length > 0 && <div className="mt-3 rounded-lg bg-amber-500/10 ring-1 ring-amber-500/30 p-3 text-sm text-amber-200 space-y-1">{o.issues.map((i: string) => <div key={i} className="flex gap-2"><AlertTriangle size={15} className="shrink-0 mt-0.5" />{i}</div>)}</div>}
+      <div className="grid md:grid-cols-[1fr_auto] gap-5 mt-4">
+        <div className="space-y-2">
+          {o.items.map((l: any) => (
+            <div key={l.variantId} className="flex gap-3 text-sm items-center">
+              <img src={img(l.image, 120)} alt="" className="w-10 h-12 rounded bg-white object-contain" />
+              <div className="flex-1 min-w-0"><div className="line-clamp-1">{l.title}</div><div className="text-xs text-white/50">{l.variantTitle} · Qty {l.qty} · RMF {money(l.cost)}</div></div>
+            </div>
+          ))}
+        </div>
+        <div className="text-sm text-white/70 whitespace-pre-line md:w-60 relative">
+          {addr}
+          <button onClick={() => { navigator.clipboard?.writeText(addr); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="absolute top-0 right-0 text-white/40 hover:text-white" aria-label="Copy address">{copied ? <Check size={14} /> : <Copy size={14} />}</button>
+          <div className="text-xs text-white/40 mt-1">{o.email}</div>
+        </div>
+      </div>
+      {o.status === "paid" && (
+        <div className="mt-5 pt-4 border-t border-white/10 flex flex-col sm:flex-row gap-3 sm:items-center">
+          <a href={o.rmf_cart_url} target="_blank" rel="noreferrer" className="gold-bg h-11 px-5 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2" data-testid={`button-place-rmf-${o.number}`}>1. Open prefilled RMF cart <ExternalLink size={15} /></a>
+          <input value={rmf} onChange={(e) => setRmf(e.target.value)} placeholder="RMF order # (optional)" className="h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none flex-1" />
+          <button onClick={() => act({ action: "placed", rmfOrder: rmf })} disabled={busy} className="h-11 px-5 rounded-full ring-1 ring-white/20 text-sm hover:ring-[#E3B651]" data-testid={`button-mark-placed-${o.number}`}>2. Mark placed</button>
+          <button onClick={() => act({ action: "recheck" })} className="text-xs text-white/50 hover:text-white">Re-check stock</button>
+        </div>
+      )}
+      {o.status === "placed" && (
+        <div className="mt-5 pt-4 border-t border-white/10 flex flex-col sm:flex-row gap-3">
+          <select value={carrier} onChange={(e) => setCarrier(e.target.value)} className="h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm"><option>USPS</option><option>UPS</option><option>FedEx</option><option>DHL</option></select>
+          <input value={trk} onChange={(e) => setTrk(e.target.value)} placeholder="Tracking number from RMF email" className="h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none flex-1" data-testid={`input-tracking-${o.number}`} />
+          <button onClick={() => act({ action: "shipped", tracking: trk, carrier })} disabled={busy || !trk} className="gold-bg h-11 px-5 rounded-full font-semibold text-sm disabled:opacity-40" data-testid={`button-mark-shipped-${o.number}`}>Mark shipped & email customer</button>
+        </div>
+      )}
+      {o.status === "shipped" && <div className="mt-4 text-sm text-white/60">{o.carrier} {o.tracking} <button onClick={() => act({ action: "delivered" })} className="ml-4 text-xs underline">Mark delivered</button></div>}
+      <details className="mt-3 text-xs text-white/40"><summary className="cursor-pointer">Activity</summary>{o.log.map((l: any, i: number) => <div key={i}>{new Date(l.at).toLocaleString()} — {l.msg}</div>)}</details>
+    </div>
+  );
+}

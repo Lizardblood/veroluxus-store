@@ -1,0 +1,470 @@
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Link, useLocation, useSearch, useParams } from "wouter";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, Minus, Plus, X, Check, Lock, Package, Truck, CircleCheck, ChevronLeft, ChevronRight } from "lucide-react";
+import { apiRequest } from "@/lib/queryClient";
+import { useCart, money, img, type Card, type Config } from "@/lib/store";
+import { ProductCard, ProductSkeletons, TrustBar, Heartbeat, Logo } from "@/components/brand";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useToast } from "@/hooks/use-toast";
+
+const wrap = "max-w-7xl mx-auto px-4 sm:px-6";
+const goldBtn = "gold-bg font-semibold rounded-full px-7 h-12 inline-flex items-center justify-center gap-2 hover:brightness-110 transition disabled:opacity-50";
+const ghostBtn = "rounded-full px-7 h-12 inline-flex items-center justify-center gap-2 ring-1 ring-white/20 hover:ring-[#E3B651] hover:text-[#E3B651] transition";
+
+function SectionHead({ kicker, title, href }: { kicker: string; title: string; href?: string }) {
+  return (
+    <div className="flex items-end justify-between gap-4 mb-7">
+      <div>
+        <div className="text-[11px] tracking-[0.3em] uppercase text-[#A779F0]">{kicker}</div>
+        <h2 className="font-display text-xl sm:text-2xl mt-2 gold-text">{title}</h2>
+      </div>
+      {href && <Link href={href} className="text-sm text-white/70 hover:text-[#E3B651] inline-flex items-center gap-1 shrink-0">View all <ArrowRight size={15} /></Link>}
+    </div>
+  );
+}
+
+// ---------------- Home ----------------
+export function Home() {
+  const { data } = useQuery<{ trending: Card[]; fresh: Card[]; total: number; categories: { name: string; count: number; from: number; image: string }[] }>({ queryKey: ["/api/home"] });
+  return (
+    <div>
+      <section className="relative overflow-hidden purple-glow">
+        <div className={`${wrap} grid lg:grid-cols-[1.1fr_.9fr] items-center gap-6 pt-10 lg:pt-6`}>
+          <div className="relative z-10 py-6 lg:py-20 text-center lg:text-left">
+            <div className="text-[11px] tracking-[0.35em] uppercase text-[#A779F0]">Premium medical apparel</div>
+            <h1 className="font-display font-semibold text-[34px] leading-[1.08] sm:text-5xl lg:text-[58px] mt-4 gold-text">Dressed for<br className="hidden sm:block" /> the long shift.</h1>
+            <p className="font-script text-3xl sm:text-4xl text-[#A779F0] mt-4">Work in Style. Care with Confidence.</p>
+            <p className="text-white/65 mt-5 max-w-md mx-auto lg:mx-0 leading-relaxed">Scrubs, jogger sets and lab coats in poplin, stretch and microfiber. 37 colors, 50+ prints, sizes XXS to 12XL.</p>
+            <div className="flex flex-wrap gap-3 mt-8 justify-center lg:justify-start">
+              <Link href="/shop" className={goldBtn} data-testid="button-shop-now">Shop the collection <ArrowRight size={17} /></Link>
+              <Link href="/shop?category=Scrub Sets" className={ghostBtn} data-testid="button-shop-sets">Scrub sets</Link>
+            </div>
+            <Heartbeat className="w-64 mt-10 mx-auto lg:mx-0" />
+          </div>
+          <div className="relative mx-auto w-full max-w-[420px] lg:max-w-[460px] self-end">
+            <div className="absolute inset-x-6 bottom-0 h-3/4 rounded-t-full bg-gradient-to-t from-[#5B1FA6]/50 to-transparent blur-2xl" />
+            <img src="./ambassador.jpg" alt="Veroluxus Scrubs ambassador in royal purple scrubs" width={500} height={1024} className="relative w-full h-auto fade-edges max-h-[640px] object-cover object-top" />
+          </div>
+        </div>
+        <div className="h-[3px] gold-bg opacity-90" />
+      </section>
+
+      <div className={`${wrap} -mt-0 pt-10`}><TrustBar /></div>
+
+      <section className={`${wrap} pt-20`}>
+        <SectionHead kicker="What nurses are buying now" title="Trending this week" href="/shop?sort=trending" />
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8">
+          {data ? data.trending.slice(0, 8).map((p) => <ProductCard key={p.id} p={p} />) : <ProductSkeletons />}
+        </div>
+      </section>
+
+      <section className={`${wrap} pt-20`}>
+        <SectionHead kicker="Find your fit" title="Shop by category" />
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {(data?.categories || []).filter((c) => c.count >= 8 && c.name !== "More").slice(0, 6).map((c) => (
+            <Link key={c.name} href={`/shop?category=${encodeURIComponent(c.name)}`} className="group rounded-xl overflow-hidden ring-1 ring-white/5 hover:ring-[#E3B651]/60 transition bg-[#0B0812]" data-testid={`link-category-${c.name}`}>
+              <div className="aspect-square product-img"><img src={img(c.image, 400)} alt="" loading="lazy" className="w-full h-full object-contain p-3 group-hover:scale-[1.03] transition-transform duration-500" /></div>
+              <div className="p-3"><div className="text-sm font-semibold">{c.name}</div><div className="text-xs text-white/50">{c.count} styles · from {money(c.from)}</div></div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className={`${wrap} pt-20`}>
+        <div className="relative rounded-3xl overflow-hidden ring-1 ring-[#E3B651]/25 bg-gradient-to-br from-[#2A0D4F] via-[#14081F] to-[#07050B] p-8 sm:p-12 grid md:grid-cols-2 gap-8 items-center">
+          <div>
+            <div className="text-[11px] tracking-[0.3em] uppercase text-[#E3B651]">The Veroluxus standard</div>
+            <h2 className="font-display text-2xl sm:text-3xl mt-3 text-white">Luxury feel. Shift-proof build.</h2>
+            <p className="text-white/65 mt-4 leading-relaxed">Breathable poplin for 12-hour days, four-way stretch for constant motion, and soft microfiber that holds its color wash after wash. Every style comes in sizes most brands skip.</p>
+            <Link href="/shop?fabric=Stretch" className={`${goldBtn} mt-7`}>Explore stretch scrubs <ArrowRight size={17} /></Link>
+          </div>
+          <div className="grid grid-cols-3 gap-3 text-center">
+            {[["37", "Solid colors"], ["50+", "Prints"], ["12XL", "Extended sizes"]].map(([n, l]) => (
+              <div key={l} className="rounded-2xl bg-black/30 ring-1 ring-white/10 py-6"><div className="font-display text-2xl sm:text-3xl gold-text">{n}</div><div className="text-[11px] text-white/60 mt-1 uppercase tracking-wider">{l}</div></div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className={`${wrap} pt-20`}>
+        <SectionHead kicker="Just landed" title="New arrivals" href="/shop?sort=new" />
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8">
+          {data ? data.fresh.map((p) => <ProductCard key={p.id} p={p} />) : <ProductSkeletons />}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// ---------------- Shop ----------------
+export function Shop() {
+  const search = useSearch();
+  const [, navigate] = useLocation();
+  const params = new URLSearchParams(search);
+  const get = (k: string) => params.get(k) || "";
+  const [q, setQ] = useState(get("q"));
+  useEffect(() => setQ(get("q")), [search]);
+  const qs = new URLSearchParams();
+  for (const k of ["q", "category", "audience", "fabric", "sort", "page"]) if (get(k)) qs.set(k, get(k));
+  const { data, isLoading } = useQuery<{ items: Card[]; total: number; page: number; pages: number; facets: Record<string, { v: string; n: number }[]> }>({
+    queryKey: ["/api/products", qs.toString()],
+    queryFn: async () => (await apiRequest("GET", `/api/products?${qs.toString()}`)).json(),
+  });
+  const setParam = (k: string, v: string) => {
+    const n = new URLSearchParams(search);
+    if (v) n.set(k, v); else n.delete(k);
+    if (k !== "page") n.delete("page");
+    navigate(`/shop${n.toString() ? "?" + n.toString() : ""}`);
+    window.scrollTo({ top: 0 });
+  };
+  const Chip = ({ k, v, n }: { k: string; v: string; n?: number }) => {
+    const on = get(k) === v;
+    return <button onClick={() => setParam(k, on ? "" : v)} className={`px-3.5 h-9 rounded-full text-[13px] whitespace-nowrap ring-1 transition ${on ? "gold-bg ring-transparent font-semibold" : "ring-white/15 text-white/75 hover:ring-[#E3B651]/60"}`} data-testid={`chip-${k}-${v}`}>{v}{n != null && <span className="opacity-50 ml-1">{n}</span>}</button>;
+  };
+  const title = get("category") || (get("audience") ? `${get("audience")} scrubs` : get("fabric") ? `${get("fabric")} scrubs` : "All scrubs & uniforms");
+  return (
+    <div className={`${wrap} pt-10`}>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
+        <div>
+          <div className="text-[11px] tracking-[0.3em] uppercase text-[#A779F0]">Shop</div>
+          <h1 className="font-display text-2xl sm:text-3xl gold-text mt-2" data-testid="text-shop-title">{title}</h1>
+          <p className="text-sm text-white/50 mt-1">{data ? `${data.total} styles` : " "}</p>
+        </div>
+        <form onSubmit={(e) => { e.preventDefault(); setParam("q", q.trim()); }} className="flex gap-2 w-full md:w-auto">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search jogger, lab coat, V-neck…" className="flex-1 md:w-72 h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-5 text-sm outline-none focus:ring-[#E3B651]" data-testid="input-search" />
+          <select value={get("sort") || "trending"} onChange={(e) => setParam("sort", e.target.value === "trending" ? "" : e.target.value)} className="h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none" data-testid="select-sort">
+            <option value="trending">Trending</option><option value="new">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option>
+          </select>
+        </form>
+      </div>
+      <div className="mt-7 space-y-3">
+        {(["category", "audience", "fabric"] as const).map((k) => (
+          <div key={k} className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap" style={{ scrollbarWidth: "none" }}>
+            {(data?.facets[k] || []).filter((f) => f.v && f.v !== "Other" && f.v !== "More").map((f) => <Chip key={f.v} k={k} v={f.v} n={f.n} />)}
+          </div>
+        ))}
+        {(get("q") || get("category") || get("audience") || get("fabric")) && <button onClick={() => navigate("/shop")} className="text-xs text-[#E3B651] underline underline-offset-4" data-testid="button-clear-filters">Clear all filters</button>}
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-9 mt-9">
+        {isLoading ? <ProductSkeletons n={12} /> : data!.items.map((p) => <ProductCard key={p.id} p={p} />)}
+      </div>
+      {data && !data.items.length && (
+        <div className="text-center py-20"><p className="font-display text-lg">No styles match that search.</p><button onClick={() => navigate("/shop")} className={`${ghostBtn} mt-5`}>See everything</button></div>
+      )}
+      {data && data.pages > 1 && (
+        <div className="flex items-center justify-center gap-3 mt-12">
+          <button disabled={data.page <= 1} onClick={() => setParam("page", String(data.page - 1))} className="h-10 w-10 rounded-full ring-1 ring-white/15 grid place-items-center disabled:opacity-30" aria-label="Previous page" data-testid="button-prev-page"><ChevronLeft size={18} /></button>
+          <span className="text-sm text-white/60">Page {data.page} of {data.pages}</span>
+          <button disabled={data.page >= data.pages} onClick={() => setParam("page", String(data.page + 1))} className="h-10 w-10 rounded-full ring-1 ring-white/15 grid place-items-center disabled:opacity-30" aria-label="Next page" data-testid="button-next-page"><ChevronRight size={18} /></button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------- Product ----------------
+type Detail = Card & { body: string; images: string[]; options: { name: string; values: string[] }[]; variants: { id: number; options: string[]; price: number; available: boolean }[]; related: Card[] };
+export function Product() {
+  const { id } = useParams<{ id: string }>();
+  const { data, isLoading } = useQuery<Detail>({ queryKey: ["/api/products", id] });
+  const { data: cfg } = useQuery<Config>({ queryKey: ["/api/config"] });
+  const cart = useCart();
+  const [sel, setSel] = useState<string[]>([]);
+  const [imgIdx, setImgIdx] = useState(0);
+  const [qty, setQty] = useState(1);
+  useEffect(() => {
+    if (data) { const first = data.variants.find((v) => v.available) || data.variants[0]; setSel(first.options); setImgIdx(0); setQty(1); window.scrollTo({ top: 0 }); }
+  }, [data?.id]);
+  const variant = useMemo(() => data?.variants.find((v) => v.options.every((o, i) => o === sel[i])), [data, sel]);
+  if (isLoading || !data) return <div className={`${wrap} pt-10 grid md:grid-cols-2 gap-10`}><div className="aspect-[4/5] rounded-2xl bg-white/5 animate-pulse" /><div className="space-y-4"><div className="h-8 bg-white/5 rounded w-3/4 animate-pulse" /><div className="h-6 bg-white/5 rounded w-1/4 animate-pulse" /></div></div>;
+  const availableFor = (optIdx: number, val: string) => data.variants.some((v) => v.available && v.options[optIdx] === val && v.options.every((o, i) => i === optIdx || i > optIdx || o === sel[i]));
+  return (
+    <div className={`${wrap} pt-8`}>
+      <div className="text-xs text-white/45 mb-5"><Link href="/shop" className="hover:text-white">Shop</Link> / <Link href={`/shop?category=${encodeURIComponent(data.category)}`} className="hover:text-white">{data.category}</Link></div>
+      <div className="grid md:grid-cols-[1.05fr_1fr] gap-8 lg:gap-14">
+        <div className="md:sticky md:top-28 self-start">
+          <div className="relative aspect-[4/5] max-w-[614px] rounded-2xl overflow-hidden product-img ring-1 ring-white/5">
+            <img src={img(data.images[imgIdx], 1228)} alt={data.title} className="absolute inset-0 w-full h-full object-contain p-3" data-testid="img-product-main" />
+          </div>
+          {data.images.length > 1 && (
+            <div className="flex gap-2.5 mt-3 overflow-x-auto pb-1">
+              {data.images.map((s, i) => (
+                <button key={s} onClick={() => setImgIdx(i)} className={`shrink-0 w-[72px] h-[88px] rounded-lg overflow-hidden product-img ring-2 transition ${i === imgIdx ? "ring-[#E3B651]" : "ring-transparent opacity-70 hover:opacity-100"}`} data-testid={`button-thumb-${i}`}>
+                  <img src={img(s, 200)} alt="" className="w-full h-full object-contain p-1" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="pb-24 md:pb-0">
+          <div className="flex gap-2">{data.trending && <span className="gold-bg text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">Trending</span>}{data.isNew && <span className="bg-[#5B1FA6] text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">New</span>}</div>
+          <h1 className="font-display text-xl sm:text-2xl leading-snug mt-3 text-white" data-testid="text-product-title">{data.title}</h1>
+          <div className="text-2xl font-semibold text-[#E3B651] mt-3" data-testid="text-product-price">{money(variant?.price ?? data.price)}</div>
+          <div className="text-xs text-white/50 mt-1">{cfg && `Free shipping over ${money(cfg.freeShipOver)}`}</div>
+          <div className="gold-line my-6" />
+          {data.options.map((opt, oi) => opt.values.length === 1 && opt.values[0] === "Default Title" ? null : (
+            <div key={opt.name} className="mb-6">
+              <div className="text-sm mb-2.5"><span className="text-white/55">{opt.name}:</span> <span className="font-semibold">{sel[oi]}</span></div>
+              <div className="flex flex-wrap gap-2">
+                {opt.values.map((v) => {
+                  const ok = availableFor(oi, v);
+                  const on = sel[oi] === v;
+                  return (
+                    <button key={v} onClick={() => {
+                      const next = [...sel]; next[oi] = v;
+                      if (!data.variants.some((x) => x.available && x.options.every((o, i) => o === next[i]))) {
+                        const fit = data.variants.find((x) => x.available && x.options[oi] === v);
+                        if (fit) { setSel(fit.options); return; }
+                      }
+                      setSel(next);
+                    }} className={`min-w-[48px] h-10 px-3.5 rounded-lg text-[13px] ring-1 transition ${on ? "ring-[#E3B651] bg-[#E3B651]/10 text-[#F4D47C] font-semibold" : ok ? "ring-white/15 hover:ring-white/40" : "ring-white/5 text-white/30 line-through"}`} data-testid={`button-option-${oi}-${v}`}>{v}</button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+          <div className="flex gap-3 items-center fixed md:static bottom-0 inset-x-0 z-30 bg-[#07050B]/95 md:bg-transparent backdrop-blur md:backdrop-blur-none p-4 md:p-0 border-t border-white/10 md:border-0">
+            <div className="flex items-center h-12 rounded-full ring-1 ring-white/15">
+              <button onClick={() => setQty(Math.max(1, qty - 1))} className="w-11 h-full grid place-items-center" aria-label="Decrease" data-testid="button-qty-minus"><Minus size={16} /></button>
+              <span className="w-6 text-center text-sm" data-testid="text-qty">{qty}</span>
+              <button onClick={() => setQty(Math.min(50, qty + 1))} className="w-11 h-full grid place-items-center" aria-label="Increase" data-testid="button-qty-plus"><Plus size={16} /></button>
+            </div>
+            <button disabled={!variant?.available} onClick={() => variant && cart.add({ productId: data.id, variantId: variant.id, title: data.title, variantTitle: variant.options.filter((x) => x !== "Default Title").join(" / ") || "One size", image: data.image, price: variant.price, qty })} className={`${goldBtn} flex-1`} data-testid="button-add-to-cart">
+              {variant?.available ? "Add to bag" : "Sold out"}
+            </button>
+          </div>
+          <ul className="mt-7 space-y-2.5 text-sm text-white/70">
+            <li className="flex gap-2.5"><Truck size={17} className="text-[#E3B651] shrink-0" /> Ships from our US partner in 3–7 business days</li>
+            <li className="flex gap-2.5"><Lock size={17} className="text-[#E3B651] shrink-0" /> Secure, encrypted checkout</li>
+            <li className="flex gap-2.5"><Package size={17} className="text-[#E3B651] shrink-0" /> Tracking emailed as soon as it ships</li>
+          </ul>
+          {data.body && <div className="mt-8"><div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-3">DETAILS</div><p className="text-sm text-white/65 leading-relaxed whitespace-pre-line">{data.body.slice(0, 900)}</p></div>}
+        </div>
+      </div>
+      {data.related.length > 0 && (
+        <section className="pt-20"><SectionHead kicker="Complete the look" title="You may also like" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-8">{data.related.map((p) => <ProductCard key={p.id} p={p} />)}</div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+// ---------------- Cart drawer ----------------
+export function CartDrawer() {
+  const cart = useCart();
+  const { data: cfg } = useQuery<Config>({ queryKey: ["/api/config"] });
+  const [, navigate] = useLocation();
+  const left = cfg ? Math.max(0, cfg.freeShipOver - cart.subtotal) : 0;
+  return (
+    <Sheet open={cart.open} onOpenChange={cart.setOpen}>
+      <SheetContent className="w-full sm:max-w-md bg-[#0A0710] border-white/10 flex flex-col p-0">
+        <SheetHeader className="p-5 border-b border-white/10"><SheetTitle className="font-display gold-text text-left">Your bag ({cart.count})</SheetTitle></SheetHeader>
+        {cfg && cart.count > 0 && (
+          <div className="px-5 pt-4">
+            <div className="text-xs text-white/70">{left > 0 ? <>You're <b className="text-[#E3B651]">{money(left)}</b> away from free shipping</> : <span className="text-[#E3B651] font-semibold">You've unlocked free shipping</span>}</div>
+            <div className="h-1.5 rounded-full bg-white/10 mt-2 overflow-hidden"><div className="h-full gold-bg" style={{ width: `${Math.min(100, (cart.subtotal / cfg.freeShipOver) * 100)}%` }} /></div>
+          </div>
+        )}
+        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          {!cart.lines.length && <div className="text-center pt-16"><p className="text-white/60">Your bag is empty.</p><button onClick={() => { cart.setOpen(false); navigate("/shop"); }} className={`${goldBtn} mt-5`}>Start shopping</button></div>}
+          {cart.lines.map((l) => (
+            <div key={l.variantId} className="flex gap-4" data-testid={`row-cart-${l.variantId}`}>
+              <div className="w-20 h-24 rounded-lg product-img shrink-0 overflow-hidden"><img src={img(l.image, 200)} alt="" className="w-full h-full object-contain p-1" /></div>
+              <div className="flex-1 min-w-0">
+                <div className="text-sm leading-snug line-clamp-2">{l.title}</div>
+                <div className="text-xs text-white/50 mt-1">{l.variantTitle}</div>
+                <div className="flex items-center justify-between mt-2.5">
+                  <div className="flex items-center h-8 rounded-full ring-1 ring-white/15">
+                    <button onClick={() => cart.setQty(l.variantId, l.qty - 1)} className="w-8 grid place-items-center" aria-label="Decrease"><Minus size={13} /></button>
+                    <span className="w-5 text-center text-xs">{l.qty}</span>
+                    <button onClick={() => cart.setQty(l.variantId, l.qty + 1)} className="w-8 grid place-items-center" aria-label="Increase"><Plus size={13} /></button>
+                  </div>
+                  <div className="text-sm font-semibold text-[#E3B651]">{money(l.price * l.qty)}</div>
+                </div>
+              </div>
+              <button onClick={() => cart.setQty(l.variantId, 0)} className="self-start text-white/40 hover:text-white" aria-label="Remove" data-testid={`button-remove-${l.variantId}`}><X size={16} /></button>
+            </div>
+          ))}
+        </div>
+        {cart.count > 0 && (
+          <div className="p-5 border-t border-white/10">
+            <div className="flex justify-between text-sm"><span className="text-white/60">Subtotal</span><span className="font-semibold" data-testid="text-cart-subtotal">{money(cart.subtotal)}</span></div>
+            <button onClick={() => { cart.setOpen(false); navigate("/checkout"); }} className={`${goldBtn} w-full mt-4`} data-testid="button-checkout">Checkout <Lock size={15} /></button>
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+// ---------------- Checkout ----------------
+const STATES = "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" ");
+export function Checkout() {
+  const cart = useCart();
+  const { toast } = useToast();
+  const [, navigate] = useLocation();
+  const { data: cfg } = useQuery<Config>({ queryKey: ["/api/config"] });
+  const [f, setF] = useState({ email: "", name: "", phone: "", address1: "", address2: "", city: "", state: "", zip: "" });
+  const [err, setErr] = useState<Record<string, string>>({});
+  const items = cart.lines.map((l) => ({ productId: l.productId, variantId: l.variantId, qty: l.qty }));
+  const { data: quote } = useQuery<{ subtotal: number; shipping: number; total: number }>({
+    queryKey: ["/api/quote", JSON.stringify(items)], enabled: items.length > 0,
+    queryFn: async () => (await apiRequest("POST", "/api/quote", { items })).json(),
+  });
+  const pay = useMutation({
+    mutationFn: async () => {
+      const r = await (await apiRequest("POST", "/api/checkout", { ...f, state: f.state.toUpperCase(), items })).json();
+      if (r.mode === "stripe") { window.top!.location.href = r.url; return r; }
+      await apiRequest("POST", `/api/orders/${r.orderId}/test-pay`);
+      return r;
+    },
+    onSuccess: (r) => { if (r.mode !== "stripe") { cart.clear(); navigate(`/order/${r.number}?email=${encodeURIComponent(f.email)}&paid=1`); } },
+    onError: (e: any) => toast({ title: "Checkout problem", description: String(e.message).replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, ""), variant: "destructive" }),
+  });
+  const submit = (e: any) => {
+    e.preventDefault();
+    const er: Record<string, string> = {};
+    if (!/^\S+@\S+\.\S+$/.test(f.email)) er.email = "Enter a valid email";
+    if (f.name.trim().split(/\s+/).length < 2) er.name = "First and last name";
+    if (f.address1.trim().length < 3) er.address1 = "Street address required";
+    if (f.city.trim().length < 2) er.city = "City required";
+    if (!STATES.includes(f.state.toUpperCase())) er.state = "Choose a state";
+    if (!/^\d{5}(-\d{4})?$/.test(f.zip)) er.zip = "5-digit ZIP";
+    setErr(er);
+    if (!Object.keys(er).length) pay.mutate();
+  };
+  if (!cart.lines.length) return <div className={`${wrap} py-24 text-center`}><h1 className="font-display text-xl gold-text">Your bag is empty</h1><Link href="/shop" className={`${goldBtn} mt-6`}>Shop scrubs</Link></div>;
+  const field = (k: keyof typeof f, label: string, props: any = {}) => (
+    <label className={`block ${props.className || ""}`}>
+      <span className="text-xs text-white/60">{label}</span>
+      <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} {...props} className={`mt-1.5 w-full h-12 rounded-xl bg-white/5 ring-1 ${err[k] ? "ring-red-500" : "ring-white/10"} px-4 text-sm outline-none focus:ring-[#E3B651]`} data-testid={`input-${k}`} />
+      {err[k] && <span className="text-xs text-red-400 mt-1 block">{err[k]}</span>}
+    </label>
+  );
+  return (
+    <div className={`${wrap} pt-10`}>
+      <h1 className="font-display text-2xl gold-text">Checkout</h1>
+      {cfg && !cfg.livepayments && <div className="mt-4 rounded-xl ring-1 ring-[#A779F0]/40 bg-[#5B1FA6]/15 px-4 py-3 text-sm text-white/80" data-testid="text-test-mode">Preview mode: card payments aren't connected yet, so placing an order runs the full order flow without charging anyone.</div>}
+      <form onSubmit={submit} className="grid lg:grid-cols-[1.3fr_1fr] gap-10 mt-8">
+        <div className="space-y-8">
+          <div><div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-4">CONTACT</div>
+            <div className="grid sm:grid-cols-2 gap-4">{field("email", "Email", { type: "email", autoComplete: "email" })}{field("phone", "Phone (optional, for delivery updates)", { type: "tel", autoComplete: "tel" })}</div></div>
+          <div><div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-4">SHIPPING ADDRESS</div>
+            <div className="grid sm:grid-cols-6 gap-4">
+              {field("name", "Full name", { autoComplete: "name", className: "sm:col-span-6" })}
+              {field("address1", "Street address", { autoComplete: "address-line1", className: "sm:col-span-6" })}
+              {field("address2", "Apt, suite (optional)", { autoComplete: "address-line2", className: "sm:col-span-6" })}
+              {field("city", "City", { autoComplete: "address-level2", className: "sm:col-span-3" })}
+              <label className="block sm:col-span-1"><span className="text-xs text-white/60">State</span>
+                <select value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} className={`mt-1.5 w-full h-12 rounded-xl bg-white/5 ring-1 ${err.state ? "ring-red-500" : "ring-white/10"} px-3 text-sm outline-none`} data-testid="select-state">
+                  <option value="">—</option>{STATES.map((s) => <option key={s}>{s}</option>)}
+                </select>{err.state && <span className="text-xs text-red-400 mt-1 block">{err.state}</span>}</label>
+              {field("zip", "ZIP", { autoComplete: "postal-code", inputMode: "numeric", className: "sm:col-span-2" })}
+            </div>
+            <p className="text-xs text-white/45 mt-3">We currently ship within the United States.</p>
+          </div>
+        </div>
+        <aside className="lg:sticky lg:top-28 self-start rounded-2xl bg-[#0B0812] ring-1 ring-white/10 p-6">
+          <div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-4">ORDER SUMMARY</div>
+          <div className="space-y-4 max-h-72 overflow-y-auto pr-1">
+            {cart.lines.map((l) => (
+              <div key={l.variantId} className="flex gap-3 text-sm">
+                <div className="relative w-14 h-16 rounded-md product-img shrink-0"><img src={img(l.image, 160)} alt="" className="w-full h-full object-contain p-0.5" /><span className="absolute -top-2 -right-2 bg-[#5B1FA6] text-[10px] rounded-full w-5 h-5 grid place-items-center">{l.qty}</span></div>
+                <div className="flex-1 min-w-0"><div className="line-clamp-1">{l.title}</div><div className="text-xs text-white/50">{l.variantTitle}</div></div>
+                <div>{money(l.price * l.qty)}</div>
+              </div>
+            ))}
+          </div>
+          <div className="gold-line my-5" />
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between"><span className="text-white/60">Subtotal</span><span>{quote ? money(quote.subtotal) : "…"}</span></div>
+            <div className="flex justify-between"><span className="text-white/60">Shipping</span><span>{quote ? (quote.shipping ? money(quote.shipping) : "Free") : "…"}</span></div>
+            <div className="flex justify-between text-base font-semibold pt-2"><span>Total</span><span className="text-[#E3B651]" data-testid="text-total">{quote ? money(quote.total) : "…"}</span></div>
+          </div>
+          <button type="submit" disabled={pay.isPending || !quote} className={`${goldBtn} w-full mt-6`} data-testid="button-place-order">{pay.isPending ? "Processing…" : cfg?.livepayments ? <>Continue to secure payment <Lock size={15} /></> : <>Place preview order <Lock size={15} /></>}</button>
+          <p className="text-[11px] text-white/40 text-center mt-3">Payments processed securely by Stripe. We never see your card number.</p>
+        </aside>
+      </form>
+    </div>
+  );
+}
+
+// ---------------- Order status / tracking ----------------
+const STEPS = [["paid", "Confirmed"], ["placed", "Preparing"], ["shipped", "Shipped"], ["delivered", "Delivered"]] as const;
+export function OrderStatus() {
+  const { number } = useParams<{ number: string }>();
+  const email = new URLSearchParams(useSearch()).get("email") || "";
+  const { data, isLoading, error } = useQuery<any>({
+    queryKey: ["/api/track", number, email],
+    queryFn: async () => (await apiRequest("GET", `/api/track/${number}?email=${encodeURIComponent(email)}`)).json(),
+  });
+  if (isLoading) return <div className={`${wrap} py-24 text-center text-white/50`}>Loading your order…</div>;
+  if (error || !data) return <div className={`${wrap} py-24 text-center`}><p className="font-display text-lg">We couldn't find that order.</p><Link href="/track" className={`${ghostBtn} mt-6`}>Try again</Link></div>;
+  const idx = STEPS.findIndex(([s]) => s === data.status);
+  return (
+    <div className={`${wrap} pt-12 max-w-3xl`}>
+      <div className="text-center">
+        <CircleCheck className="mx-auto text-[#E3B651]" size={48} strokeWidth={1.4} />
+        <h1 className="font-display text-2xl gold-text mt-4" data-testid="text-order-heading">{data.status === "pending_payment" ? "Awaiting payment" : `Thank you, ${data.name.split(" ")[0]}`}</h1>
+        <p className="text-white/60 mt-2 text-sm">Order <b className="text-white" data-testid="text-order-number">{data.number}</b> · shipping to {data.city}, {data.state}</p>
+        {data.mode === "test" && <p className="text-xs text-[#A779F0] mt-2">Preview order, no card was charged.</p>}
+      </div>
+      {data.status !== "pending_payment" && data.status !== "cancelled" && (
+        <div className="grid grid-cols-4 gap-2 mt-10">
+          {STEPS.map(([s, l], i) => (
+            <div key={s} className="text-center">
+              <div className={`h-1.5 rounded-full ${i <= idx ? "gold-bg" : "bg-white/10"}`} />
+              <div className={`text-xs mt-2 ${i <= idx ? "text-[#E3B651] font-semibold" : "text-white/40"}`}>{l}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {data.tracking && <div className="mt-8 rounded-xl bg-white/5 ring-1 ring-white/10 p-4 text-sm"><span className="text-white/60">Tracking ({data.carrier}):</span> <b data-testid="text-tracking">{data.tracking}</b></div>}
+      <div className="mt-8 rounded-2xl bg-[#0B0812] ring-1 ring-white/10 p-6">
+        {data.items.map((l: any) => (
+          <div key={l.variantId} className="flex gap-3 text-sm py-2.5">
+            <div className="w-12 h-14 rounded-md product-img shrink-0"><img src={img(l.image, 140)} alt="" className="w-full h-full object-contain" /></div>
+            <div className="flex-1"><div className="line-clamp-1">{l.title}</div><div className="text-xs text-white/50">{l.variantTitle} · Qty {l.qty}</div></div>
+            <div>{money(l.price * l.qty)}</div>
+          </div>
+        ))}
+        <div className="gold-line my-4" />
+        <div className="flex justify-between font-semibold"><span>Total</span><span className="text-[#E3B651]">{money(data.total)}</span></div>
+      </div>
+      <p className="text-sm text-white/55 text-center mt-6">We'll email you tracking as soon as your order ships, usually within 3–7 business days.</p>
+      <div className="text-center mt-6"><Link href="/shop" className={ghostBtn}>Continue shopping</Link></div>
+    </div>
+  );
+}
+
+export function Track() {
+  const [, navigate] = useLocation();
+  const [n, setN] = useState(""); const [e, setE] = useState("");
+  return (
+    <div className={`${wrap} py-16 max-w-md`}>
+      <h1 className="font-display text-2xl gold-text text-center">Track your order</h1>
+      <p className="text-sm text-white/55 text-center mt-2">Enter the order number from your confirmation email.</p>
+      <form onSubmit={(ev) => { ev.preventDefault(); if (n && e) navigate(`/order/${n.trim().toUpperCase()}?email=${encodeURIComponent(e.trim())}`); }} className="mt-8 space-y-4">
+        <input value={n} onChange={(ev) => setN(ev.target.value)} placeholder="Order number (e.g. VX4K2P9A31)" className="w-full h-12 rounded-xl bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none focus:ring-[#E3B651]" data-testid="input-track-number" />
+        <input value={e} onChange={(ev) => setE(ev.target.value)} type="email" placeholder="Email used at checkout" className="w-full h-12 rounded-xl bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none focus:ring-[#E3B651]" data-testid="input-track-email" />
+        <button className={`${goldBtn} w-full`} data-testid="button-track">Find my order</button>
+      </form>
+    </div>
+  );
+}
+
+export function Policies() {
+  return (
+    <div className={`${wrap} py-14 max-w-3xl`}>
+      <Logo />
+      <h1 className="font-display text-2xl gold-text mt-8">Shipping & sizing</h1>
+      <div className="space-y-6 mt-6 text-sm text-white/70 leading-relaxed">
+        <div><h2 className="font-semibold text-white mb-1">Shipping</h2><p>Orders ship from our US fulfillment partner and usually arrive within 3–7 business days after dispatch. Shipping is free on orders over $75. Tracking is emailed as soon as your package leaves the warehouse.</p></div>
+        <div><h2 className="font-semibold text-white mb-1">Sizing</h2><p>Styles run in standard US scrub sizing from XXS to 12XL. Unisex styles fit relaxed; women's styles are tailored through the waist. Between sizes? Size up for stretch-free poplin.</p></div>
+        <div><h2 className="font-semibold text-white mb-1">Questions</h2><p>Reply to your order confirmation email and our team will help with sizing, order changes and delivery questions.</p></div>
+      </div>
+    </div>
+  );
+}
