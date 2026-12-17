@@ -1,4 +1,5 @@
 import { sqlite } from "./db";
+import { persistOrder } from "./persist";
 import { RMF, DROPSHIP_VARIANT, EXTRA_SERVICE_VARIANT, liveVariant, pricing } from "./catalog";
 
 export const STORE_NAME = process.env.STORE_NAME || "Veroluxus Scrubs";
@@ -18,13 +19,14 @@ export function addLog(id: number, msg: string) {
   const o = getOrder(id);
   const log = [...o.log, { at: now(), msg }];
   sqlite.prepare("UPDATE orders SET log=?, updated_at=? WHERE id=?").run(JSON.stringify(log), now(), id);
+  persistOrder(id);
 }
 export function updateOrder(id: number, fields: Record<string, any>, msg?: string) {
   const keys = Object.keys(fields);
   if (keys.length) {
     sqlite.prepare(`UPDATE orders SET ${keys.map((k) => `${k}=@${k}`).join(",")}, updated_at=@u WHERE id=@id`).run({ ...fields, u: now(), id });
   }
-  if (msg) addLog(id, msg);
+  if (msg) addLog(id, msg); else persistOrder(id);
   return getOrder(id);
 }
 
@@ -59,6 +61,7 @@ export function createOrder(body: any, priced: ReturnType<typeof priceCart>, mod
     items: JSON.stringify(priced.lines), subtotal: priced.subtotal, shipping: priced.shipping, total: priced.total, est_cost: priced.estCost, mode,
     log: JSON.stringify([{ at: now(), msg: "Order created, awaiting payment" }]), at: now(),
   });
+  persistOrder(Number(r.lastInsertRowid));
   return getOrder(Number(r.lastInsertRowid));
 }
 

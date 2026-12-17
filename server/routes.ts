@@ -56,6 +56,7 @@ async function stripe(path: string, params?: Record<string, string>) {
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
   startSyncSchedule();
 
+  app.get("/api/health", (_q, r) => r.json({ ok: true }));
   app.get("/api/config", (_req, res) => {
     const p = pricing();
     res.json({ storeName: STORE_NAME, livepayments: !!STRIPE_KEY, freeShipOver: p.freeShipOver, shippingFee: p.shippingFee });

@@ -1,0 +1,60 @@
+/**
+ * Durable storage. SQLite stays the fast local working copy; when DATABASE_URL is set,
+ * every order and setting write is mirrored to Postgres, and on boot Postgres is
+ * restored into SQLite. The product catalog is rebuilt from RMF, so it isn't mirrored.
+ */
+import pg from "pg";
+import { sqlite } from "./db";
+
+const url = process.env.DATABASE_URL;
+const pool = url
+  ? new pg.Pool({ connectionString: url, max: 4, ssl: /localhost|127\.0\.0\.1/.test(url) || !/sslmode|render\.com/.test(url) ? undefined : { rejectUnauthorized: false } })
+  : null;
+
+const ORDER_COLS = [
+  "id", "number", "email", "name", "phone", "address1", "address2", "city", "state", "zip", "country", "items",
+  "subtotal", "shipping", "total", "est_cost", "status", "payment_mode", "stripe_session", "rmf_cart_url",
+  "rmf_order", "tracking", "carrier", "issues", "log", "created_at", "updated_at",
+];
+
+export const durable = () => !!pool;
+
+export async function initPersistence() {
+  if (!pool) { console.warn("[persist] DATABASE_URL not set; orders live only in local SQLite"); return; }
+  await pool.query(`CREATE TABLE IF NOT EXISTS vx_orders (id INTEGER PRIMARY KEY, number TEXT UNIQUE, data JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT now())`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS vx_settings (key TEXT PRIMARY KEY, value TEXT)`);
+  const s = await pool.query("SELECT key, value FROM vx_settings");
+  const putS = sqlite.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+  for (const r of s.rows) putS.run(r.key, r.value);
+  const o = await pool.query("SELECT data FROM vx_orders ORDER BY id");
+  const putO = sqlite.prepare(`INSERT OR REPLACE INTO orders (${ORDER_COLS.join(",")}) VALUES (${ORDER_COLS.map((c) => "@" + c).join(",")})`);
+  sqlite.transaction(() => { for (const r of o.rows) putO.run(Object.fromEntries(ORDER_COLS.map((c) => [c, r.data[c] ?? null]))); })();
+  console.log(`[persist] restored ${o.rows.length} orders, ${s.rows.length} settings from Postgres`);
+}
+
+/** Retry a write a few times; failures are logged loudly so nothing is lost silently. */
+async function retry(label: string, fn: () => Promise<any>) {
+  for (let i = 0; i < 5; i++) {
+    try { return await fn(); } catch (e: any) {
+      console.error(`[persist] ${label} failed (attempt ${i + 1}): ${e.message}`);
+      await new Promise((r) => setTimeout(r, 500 * 2 ** i));
+    }
+  }
+}
+
+export function persistOrder(id: number) {
+  if (!pool) return Promise.resolve();
+  const row = sqlite.prepare("SELECT * FROM orders WHERE id=?").get(id) as any;
+  if (!row) return Promise.resolve();
+  return retry(`order ${row.number}`, () => pool.query(
+    "INSERT INTO vx_orders (id, number, data, updated_at) VALUES ($1,$2,$3,now()) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data, number=EXCLUDED.number, updated_at=now()",
+    [row.id, row.number, row],
+  ));
+}
+
+export function persistSetting(key: string, value: string) {
+  if (!pool) return Promise.resolve();
+  return retry(`setting ${key}`, () => pool.query(
+    "INSERT INTO vx_settings (key, value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value", [key, value],
+  ));
+}

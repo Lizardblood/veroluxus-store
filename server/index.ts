@@ -1,3 +1,4 @@
+import { initPersistence } from "./persist";
 import "dotenv/config";
 import express, { Response, NextFunction } from 'express';
 import type { Request } from 'express';
@@ -62,6 +63,7 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  await initPersistence();
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {

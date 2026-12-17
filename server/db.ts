@@ -1,4 +1,5 @@
 import Database from "better-sqlite3";
+import { persistSetting } from "./persist";
 
 export const sqlite = new Database(process.env.DB_PATH || "data.db");
 sqlite.pragma("journal_mode = WAL");
@@ -47,6 +48,7 @@ export function getSetting(key: string, fallback: string) {
 }
 export function setSetting(key: string, value: string) {
   sqlite.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(key, value);
+  persistSetting(key, value);
 }
 
 try { sqlite.exec("ALTER TABLE products ADD COLUMN img_ok INTEGER DEFAULT 1"); } catch {}
