@@ -44,8 +44,10 @@ export function priceCart(items: { productId: number; variantId: number; qty: nu
   const shipping = subtotal >= pr.freeShipOver ? 0 : pr.shippingFee;
   const goods = lines.reduce((s, l) => s + l.cost * l.qty, 0);
   // RMF costs: goods + $6.99 flat shipping (free over $199) + $2 dropship + neutral label max($1, 1%)
-  const estCost = round(goods + (goods >= 199 ? 0 : 6.99) + 2 + Math.max(1, Math.ceil(goods * 0.01)));
-  return { lines, subtotal, shipping, total: round(subtotal + shipping), estCost };
+  const total = round(subtotal + shipping);
+  // + Stripe card fee (2.9% + $0.30)
+  const estCost = round(goods + (goods >= 199 ? 0 : 6.99) + 2 + Math.max(1, Math.ceil(goods * 0.01)) + total * 0.029 + 0.3);
+  return { lines, subtotal, shipping, total, estCost };
 }
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -100,7 +102,7 @@ export async function onPaid(id: number, sendEmails = true) {
       issues.push(`Could not reach RMF to verify ${l.title}; check before placing`);
     }
   }
-  const realCost = liveGoods ? liveGoods + (liveGoods >= 199 ? 0 : 6.99) + 2 + Math.max(1, Math.ceil(liveGoods * 0.01)) : o.est_cost;
+  const realCost = liveGoods ? liveGoods + (liveGoods >= 199 ? 0 : 6.99) + 2 + Math.max(1, Math.ceil(liveGoods * 0.01)) + o.total * 0.029 + 0.3 : o.est_cost;
   if (realCost > o.total) issues.push(`Order would lose money: RMF cost ~$${realCost.toFixed(2)} vs collected $${o.total.toFixed(2)}`);
   o = updateOrder(id, { rmf_cart_url: buildRmfCartUrl(o), issues: JSON.stringify(issues) },
     issues.length ? `Pre-check flagged ${issues.length} issue(s)` : "Pre-check passed: stock and cost verified at RMF. Ready to place.");

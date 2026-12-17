@@ -109,7 +109,7 @@ function OrderRow({ o, act, busy }: any) {
     <div className="rounded-2xl ring-1 ring-white/10 bg-white/[.02] p-5" data-testid={`order-${o.number}`}>
       <div className="flex flex-wrap items-center gap-3 justify-between">
         <div className="flex items-center gap-3"><span className="font-semibold">{o.number}</span><span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full ${COLOR[o.status]}`}>{STATUS[o.status]}</span>{o.payment_mode === "test" && <span className="text-[11px] text-[#A779F0]">preview</span>}</div>
-        <div className="text-sm"><span className="text-white/50">Collected</span> <b>{money(o.total)}</b> <span className="text-white/50 ml-3">RMF est.</span> {money(o.est_cost)} <span className="text-emerald-400 ml-2">+{money(o.total - o.est_cost)}</span></div>
+        <div className="text-sm"><span className="text-white/50">Collected</span> <b>{money(o.total)}</b> <span className="text-white/50 ml-3">Cost est.</span> {money(o.est_cost)} <span className="text-emerald-400 ml-2">+{money(o.total - o.est_cost)}</span></div>
       </div>
       {o.issues.length > 0 && <div className="mt-3 rounded-lg bg-amber-500/10 ring-1 ring-amber-500/30 p-3 text-sm text-amber-200 space-y-1">{o.issues.map((i: string) => <div key={i} className="flex gap-2"><AlertTriangle size={15} className="shrink-0 mt-0.5" />{i}</div>)}</div>}
       <div className="grid md:grid-cols-[1fr_auto] gap-5 mt-4">
