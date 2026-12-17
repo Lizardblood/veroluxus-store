@@ -17,6 +17,8 @@ let pool: pg.Pool | null = null;
 
 /** Try plain then SSL connections (Render internal vs external hosts differ); retry briefly. */
 async function connect() {
+  const sk = process.env.STRIPE_SECRET_KEY || "";
+  console.log(`[persist] stripe key type: ${sk ? (sk.match(/^(sk|rk|pk)_(live|test)_/)?.[0] || "unrecognized format (" + sk.length + " chars)") : "missing"}`);
   let last: any;
   try { const u = new URL(url!); console.log(`[persist] target host=${u.hostname} port=${u.port || 5432} db=${u.pathname.slice(1)} user=${u.username} params=${[...u.searchParams.keys()].join(",")}`); }
   catch { console.error(`[persist] DATABASE_URL is not a valid URL (starts with: ${url!.slice(0, 12).replace(/:[^@]*@/, ":***@")})`); }
