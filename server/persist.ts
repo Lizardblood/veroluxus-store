@@ -6,9 +6,11 @@
 import pg from "pg";
 import { sqlite } from "./db";
 
-const url = process.env.DATABASE_URL;
+// On Render, the External URL (dpg-xxx-a.<region>-postgres.render.com) is firewalled from
+// services; rewrite it to the Internal hostname (dpg-xxx-a), which needs no SSL.
+const url = process.env.DATABASE_URL?.trim().replace(/@(dpg-[a-z0-9]+-a)\.[a-z]+-postgres\.render\.com(:\d+)?\//, "@$1:5432/");
 const pool = url
-  ? new pg.Pool({ connectionString: url, max: 4, ssl: /localhost|127\.0\.0\.1/.test(url) || !/sslmode|render\.com/.test(url) ? undefined : { rejectUnauthorized: false } })
+  ? new pg.Pool({ connectionString: url, max: 4, connectionTimeoutMillis: 15000, ssl: /localhost|127\.0\.0\.1/.test(url) || !/render\.com/.test(url) ? undefined : { rejectUnauthorized: false } })
   : null;
 
 const ORDER_COLS = [
