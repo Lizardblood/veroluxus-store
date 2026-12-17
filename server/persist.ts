@@ -9,9 +9,25 @@ import { sqlite } from "./db";
 // On Render, the External URL (dpg-xxx-a.<region>-postgres.render.com) is firewalled from
 // services; rewrite it to the Internal hostname (dpg-xxx-a), which needs no SSL.
 const url = process.env.DATABASE_URL?.trim().replace(/@(dpg-[a-z0-9]+-a)\.[a-z]+-postgres\.render\.com(:\d+)?\//, "@$1:5432/");
-const pool = url
-  ? new pg.Pool({ connectionString: url, max: 4, connectionTimeoutMillis: 15000, ssl: /localhost|127\.0\.0\.1/.test(url) || !/render\.com/.test(url) ? undefined : { rejectUnauthorized: false } })
-  : null;
+const mkPool = (ssl: boolean) => new pg.Pool({
+  connectionString: url!.replace(/[?&]sslmode=[^&]*/g, ""), max: 4, connectionTimeoutMillis: 15000,
+  ssl: ssl ? { rejectUnauthorized: false } : undefined,
+});
+let pool: pg.Pool | null = null;
+
+/** Try plain then SSL connections (Render internal vs external hosts differ); retry briefly. */
+async function connect() {
+  let last: any;
+  for (let round = 0; round < 3; round++) {
+    for (const ssl of [false, true]) {
+      const p = mkPool(ssl);
+      try { await p.query("SELECT 1"); console.log(`[persist] connected to Postgres (ssl=${ssl})`); return p; }
+      catch (e: any) { last = e; console.error(`[persist] connect ssl=${ssl} failed: ${e.message}`); await p.end().catch(() => {}); }
+    }
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  throw last;
+}
 
 const ORDER_COLS = [
   "id", "number", "email", "name", "phone", "address1", "address2", "city", "state", "zip", "country", "items",
@@ -22,7 +38,8 @@ const ORDER_COLS = [
 export const durable = () => !!pool;
 
 export async function initPersistence() {
-  if (!pool) { console.warn("[persist] DATABASE_URL not set; orders live only in local SQLite"); return; }
+  if (!url) { console.warn("[persist] DATABASE_URL not set; orders live only in local SQLite"); return; }
+  pool = await connect();
   await pool.query(`CREATE TABLE IF NOT EXISTS vx_orders (id INTEGER PRIMARY KEY, number TEXT UNIQUE, data JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT now())`);
   await pool.query(`CREATE TABLE IF NOT EXISTS vx_settings (key TEXT PRIMARY KEY, value TEXT)`);
   const s = await pool.query("SELECT key, value FROM vx_settings");
@@ -46,9 +63,10 @@ async function retry(label: string, fn: () => Promise<any>) {
 
 export function persistOrder(id: number) {
   if (!pool) return Promise.resolve();
+  const db = pool;
   const row = sqlite.prepare("SELECT * FROM orders WHERE id=?").get(id) as any;
   if (!row) return Promise.resolve();
-  return retry(`order ${row.number}`, () => pool.query(
+  return retry(`order ${row.number}`, () => db.query(
     "INSERT INTO vx_orders (id, number, data, updated_at) VALUES ($1,$2,$3,now()) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data, number=EXCLUDED.number, updated_at=now()",
     [row.id, row.number, row],
   ));
@@ -56,7 +74,8 @@ export function persistOrder(id: number) {
 
 export function persistSetting(key: string, value: string) {
   if (!pool) return Promise.resolve();
-  return retry(`setting ${key}`, () => pool.query(
+  const db = pool;
+  return retry(`setting ${key}`, () => db.query(
     "INSERT INTO vx_settings (key, value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value", [key, value],
   ));
 }
