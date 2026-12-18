@@ -166,7 +166,7 @@ async function openaiCompat(p: { url: string; key: string; model: string; header
     const r = await fetch(p.url, {
       method: "POST", signal: ctl.signal,
       headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json", ...(p.headers || {}) },
-      body: JSON.stringify({ model: p.model, messages: msgs, tools, ...(p.effort ? { reasoning_effort: "low" } : {}) }),
+      body: JSON.stringify({ model: p.model, messages: msgs, tools, max_tokens: 1500, ...(p.effort ? { reasoning_effort: "low" } : {}) }),
     }).finally(() => clearTimeout(timer));
     const j: any = await r.json();
     if (!r.ok) throw new Error(`${p.model} ${r.status} ${j?.error?.message || ""}`);
@@ -180,11 +180,40 @@ async function openaiCompat(p: { url: string; key: string; model: string; header
   return "Let me connect you with our team so nothing gets missed.";
 }
 
+/** OpenAI Responses API (required for tools on current reasoning models). */
+async function openaiResponses(key: string, model: string, history: Msg[], out: Reply): Promise<string> {
+  const transcript = history.map((m) => `${m.role === "user" ? "Customer" : "Assistant"}: ${m.content}`).join("\n");
+  const tools = TOOLS.map((t) => ({ type: "function", name: t.name, description: t.description, parameters: t.input_schema }));
+  const input: any[] = history.map((m) => ({ role: m.role, content: m.content }));
+  for (let step = 0; step < 6; step++) {
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 45_000);
+    const r = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST", signal: ctl.signal,
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model, instructions: SYSTEM(), input, tools, reasoning: { effort: "low" }, max_output_tokens: 2500, store: false, include: ["reasoning.encrypted_content"] }),
+    }).finally(() => clearTimeout(timer));
+    const j: any = await r.json();
+    if (!r.ok) throw new Error(`${model} ${r.status} ${j?.error?.message || ""}`);
+    const output: any[] = j.output || [];
+    input.push(...output);
+    const calls = output.filter((o) => o.type === "function_call");
+    if (!calls.length) {
+      const txt = j.output_text || output.filter((o) => o.type === "message").flatMap((o) => o.content || []).filter((c: any) => c.type === "output_text").map((c: any) => c.text).join("\n");
+      return String(txt || "").trim();
+    }
+    for (const c of calls) {
+      let args = {}; try { args = JSON.parse(c.arguments || "{}"); } catch {}
+      input.push({ type: "function_call_output", call_id: c.call_id, output: JSON.stringify(await runTool(c.name, args, transcript, out)) });
+    }
+  }
+  return "Let me connect you with our team so nothing gets missed.";
+}
+
 /** Configured AI providers in priority order; each is tried before falling back to built-in mode. */
 function providers() {
   const list: { name: string; run: (h: Msg[], o: Reply) => Promise<string> }[] = [];
   const oa = process.env.OPENAI_API_KEY?.trim(), or = process.env.OPENROUTER_API_KEY?.trim(), an = process.env.ANTHROPIC_API_KEY?.trim();
-  if (oa) list.push({ name: "openai", run: (h, o) => openaiCompat({ url: "https://api.openai.com/v1/chat/completions", key: oa, model: process.env.AI_MODEL || "gpt-6.2-sol", effort: true }, h, o) });
+  if (oa) list.push({ name: "openai", run: (h, o) => openaiResponses(oa, process.env.AI_MODEL || "gpt-6.2-sol", h, o) });
   if (an) list.push({ name: "anthropic", run: anthropic });
   if (or) list.push({ name: "openrouter", run: (h, o) => openaiCompat({ url: "https://openrouter.ai/api/v1/chat/completions", key: or, model: process.env.OPENROUTER_MODEL || "openai/gpt-6.2-sol", headers: { "HTTP-Referer": SITE, "X-Title": STORE_NAME } }, h, o) });
   return list;
