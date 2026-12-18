@@ -196,7 +196,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     const rawOwner = process.env.OWNER_EMAIL || "";
     const owner = cleanEmail(rawOwner);
     const from = process.env.EMAIL_FROM?.trim() || "";
-    const status = { key: !!process.env.RESEND_API_KEY?.trim(), from: from.replace(/^.*<|>$/g, "").replace(/^(.).*@/, "$1***@"), owner: owner ? owner.replace(/^(.).*@/, "$1***@") : null, rawLen: rawOwner.length, cleanLen: owner.length, oddChars: [...rawOwner].filter((c) => !/[A-Za-z0-9.@_%+-]/.test(c)).map((c) => c.charCodeAt(0)) };
+    const status = { key: !!process.env.RESEND_API_KEY?.trim(), from: from.replace(/^.*<|>$/g, "").replace(/^(.).*@/, "$1***@"), owners: owner ? owner.split(",").map((e) => e.replace(/^(.).*@/, "$1***@")) : [] };
     if (!owner) return res.status(400).json({ ok: false, error: "OWNER_EMAIL missing", status });
     const r = await sendEmail({ to: owner, subject: "Veroluxus order alerts are on", text: "This is a test from your store. New orders, customer confirmations and shipping updates will now send automatically.\n\nOwner dashboard: " + (process.env.SITE_URL || "") + "/#/admin" });
     res.status(r.ok ? 200 : 502).json({ ...r, status });

@@ -160,10 +160,11 @@ export async function notify(kind: string, o: any) {
 }
 
 /** Send through Resend; returns a readable error instead of failing silently. */
-export function cleanEmail(raw?: string | null) {
-  const m = (raw || "").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/);
-  return m ? m[0] : "";
+/** All valid addresses in a string (OWNER_EMAIL may hold several, comma separated). */
+export function cleanEmails(raw?: string | null): string[] {
+  return Array.from(new Set((raw || "").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g) || []));
 }
+export const cleanEmail = (raw?: string | null) => cleanEmails(raw).join(",");
 export async function sendEmail(m: { to: string; subject: string; text: string; html?: string; replyTo?: string }) {
   const key = process.env.RESEND_API_KEY?.trim();
   const from = process.env.EMAIL_FROM?.trim();
@@ -171,7 +172,7 @@ export async function sendEmail(m: { to: string; subject: string; text: string; 
   try {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: cleanEmail(m.to) || m.to, subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}), ...(m.replyTo ? { reply_to: m.replyTo } : {}) }),
+      body: JSON.stringify({ from, to: cleanEmails(m.to).length ? cleanEmails(m.to) : m.to, subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}), ...(m.replyTo ? { reply_to: m.replyTo } : {}) }),
     });
     const body: any = await r.json().catch(() => ({}));
     if (!r.ok) { console.error("[email] resend error", r.status, body?.message); return { ok: false, error: `${r.status} ${body?.message || body?.name || "error"}` }; }
