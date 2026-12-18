@@ -4,7 +4,7 @@ import { z } from "zod";
 import { sqlite, getSetting, setSetting } from "./db";
 import { syncCatalog, startSyncSchedule, pricing, repriceAll } from "./catalog";
 import { chat, listTickets, setTicketStatus, aiEnabled } from "./support";
-import { priceCart, createOrder, getOrder, getOrderByNumber, updateOrder, onPaid, notify, sendEmail, cleanEmail, parseOrder, STORE_NAME } from "./orders";
+import { priceCart, createOrder, getOrder, getOrderByNumber, updateOrder, onPaid, notify, sendEmail, cleanEmail, parseOrder, STORE_NAME, addLog, emailRmfDropship, POLICY_VERSION } from "./orders";
 
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "change-me";
 const STRIPE_KEY = process.env.STRIPE_SECRET_KEY || "";
@@ -41,6 +41,7 @@ const checkoutSchema = z.object({
   address1: z.string().min(3), address2: z.string().optional(), city: z.string().min(2),
   state: z.string().length(2), zip: z.string().regex(/^\d{5}(-\d{4})?$/),
   items: z.array(z.object({ productId: z.number(), variantId: z.number(), qty: z.number(), attrs: z.record(z.string(), z.string()).optional() })).min(1),
+  acceptTerms: z.literal(true),
 });
 
 async function stripe(path: string, params?: Record<string, string>) {
@@ -106,10 +107,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   app.post("/api/checkout", async (req, res) => {
     const parsed = checkoutSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ message: "Please check your shipping details." });
+    if (!parsed.success) return res.status(400).json({ message: req.body?.acceptTerms !== true ? "Please agree to the Terms of Use and Return Policy to continue." : "Please check your shipping details." });
     try {
       const priced = priceCart(parsed.data.items);
       const order = createOrder(parsed.data, priced, STRIPE_KEY ? "stripe" : "test");
+      addLog(order.id, `Customer agreed to Terms of Use & Return Policy (${POLICY_VERSION}) from IP ${String(req.headers["x-forwarded-for"] || req.ip || "").split(",")[0].trim()}`);
       if (!STRIPE_KEY) return res.json({ orderId: order.id, number: order.number, mode: "test" });
       const base = SITE_URL || req.headers.origin || "";
       const params: Record<string, string> = {
@@ -233,7 +235,18 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     const { action, rmfOrder, tracking, carrier } = req.body || {};
     let o = getOrder(id);
     if (!o) return res.status(404).json({ message: "Not found" });
-    if (action === "placed") o = updateOrder(id, { status: "placed", rmf_order: rmfOrder || "" }, `Placed with RMF${rmfOrder ? ` (#${rmfOrder})` : ""}`);
+    if (action === "placed") {
+      const num = String(rmfOrder || "").replace(/^#/, "").trim();
+      if (!num) return res.status(400).json({ message: "Enter the RMF order number so RMF can match the drop-ship email" });
+      o = updateOrder(id, { status: "placed", rmf_order: num }, `Placed with RMF (#${num})`);
+      await emailRmfDropship(o);
+      o = getOrder(id);
+    }
+    else if (action === "rmf_email") {
+      if (!o.rmf_order) return res.status(400).json({ message: "No RMF order number on this order" });
+      await emailRmfDropship(o);
+      o = getOrder(id);
+    }
     else if (action === "shipped") {
       if (!tracking) return res.status(400).json({ message: "Tracking number required" });
       o = updateOrder(id, { status: "shipped", tracking, carrier: carrier || "USPS" }, `Shipped: ${carrier || "USPS"} ${tracking}`);

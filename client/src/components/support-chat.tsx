@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, Link } from "wouter";
-import { MessageCircle, X, Send, Package, Ruler, Truck, RotateCcw, User, Loader2 } from "lucide-react";
+import { MessageCircle, X, Send, Package, Ruler, Truck, RotateCcw, User, Loader2, Sparkles } from "lucide-react";
 import { money, img } from "@/lib/store";
 
 type P = { id: number; title: string; price: number; image: string };
 type M = { role: "user" | "assistant"; content: string; products?: P[]; order?: any; ask?: "handoff"; ticket?: string; orderForm?: boolean };
-const KEY = "vx_chat_v1";
-const GREETING: M = { role: "assistant", content: "Welcome to Veroluxus. I can track an order, help you find your size, answer shipping questions, or connect you with our team." };
+const KEY = "vx_chat_v2";
+const HINT_KEY = "vx_chat_hint";
+const GREETING: M = { role: "assistant", content: "Welcome to Veroluxus. Skip the scrolling: tell me what you're looking for (style, color, fabric, size or budget) and I'll find the best matches. I can also track an order, help with sizing, or connect you with our team." };
+const FIND = "I'm looking for ";
 const QUICK = [
+  { icon: Sparkles, label: "Find it for me", msg: "", prefill: FIND },
   { icon: Package, label: "Track my order", msg: "Where is my order?" },
   { icon: Ruler, label: "Sizing help", msg: "How do your sizes fit?" },
   { icon: Truck, label: "Shipping times", msg: "How long does shipping take?" },
@@ -26,8 +29,33 @@ export function SupportChat() {
   const [msgs, setMsgs] = useState<M[]>(() => { try { return JSON.parse(sessionStorage.getItem(KEY) || "") as M[]; } catch { return [GREETING]; } });
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [hint, setHint] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const openChat = (prefill?: string) => {
+    setOpen(true); setHint(false);
+    try { localStorage.setItem(HINT_KEY, String(Date.now())); } catch {}
+    if (prefill) setInput((v) => v || prefill);
+    setTimeout(() => { const el = inputRef.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 250);
+  };
+  // One gentle, dismissible hint per week so shoppers know they can just describe what they want.
+  useEffect(() => {
+    let seen = 0; try { seen = Number(localStorage.getItem(HINT_KEY) || 0); } catch {}
+    if (Date.now() - seen < 7 * 864e5) return;
+    const show = setTimeout(() => setHint(true), 4500);
+    return () => clearTimeout(show);
+  }, []);
+  useEffect(() => {
+    if (!hint) return;
+    const hide = setTimeout(() => dismissHint(), 14000);
+    return () => clearTimeout(hide);
+  }, [hint]);
+  const dismissHint = () => { setHint(false); try { localStorage.setItem(HINT_KEY, String(Date.now())); } catch {} };
+  useEffect(() => {
+    const h = (e: Event) => openChat((e as CustomEvent).detail?.prefill);
+    window.addEventListener("vx:open-chat", h);
+    return () => window.removeEventListener("vx:open-chat", h);
+  }, []);
   useEffect(() => { sessionStorage.setItem(KEY, JSON.stringify(msgs.slice(-40))); end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [msgs, open, busy]);
   useEffect(() => {
     if (!open) return;
@@ -63,8 +91,17 @@ export function SupportChat() {
 
   return (
     <>
+      {!open && hint && !loc.startsWith("/checkout") && (
+        <div className={`fixed right-4 md:right-6 ${loc.startsWith("/product/") ? "bottom-[156px] md:bottom-[88px]" : "bottom-[76px] md:bottom-[88px]"} z-40 w-[min(272px,calc(100vw-32px))] rounded-2xl bg-[#120C1C]/95 backdrop-blur ring-1 ring-[#E3B651]/35 shadow-[0_16px_40px_-12px_rgba(0,0,0,.7)] p-3.5 pr-9 chat-hint`} role="status" data-testid="chat-hint">
+          <button onClick={dismissHint} className="absolute top-2 right-2 w-7 h-7 rounded-full grid place-items-center text-white/45 hover:text-white hover:bg-white/5" aria-label="Dismiss" data-testid="button-chat-hint-close"><X size={14} /></button>
+          <button onClick={() => openChat(FIND)} className="text-left block" data-testid="button-chat-hint">
+            <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[#F4D47C]"><Sparkles size={14} />Skip the searching</div>
+            <div className="text-[12.5px] text-white/70 leading-snug mt-1">Tell me what you need, like “navy stretch joggers, size M”, and I'll find your best matches.</div>
+          </button>
+        </div>
+      )}
       {!open && (
-        <button onClick={() => { setOpen(true); setTimeout(() => inputRef.current?.focus(), 250); }} aria-label="Chat with Veroluxus customer care"
+        <button onClick={() => openChat()} aria-label="Chat with Veroluxus customer care"
           className={`fixed right-4 md:right-6 ${lift} z-40 h-12 w-12 md:h-14 md:w-auto md:pl-4 md:pr-5 rounded-full gold-bg shadow-[0_10px_30px_-8px_rgba(227,182,81,.55)] ring-1 ring-black/10 flex items-center justify-center gap-2 hover:brightness-110 active:scale-95 transition`}
           data-testid="button-chat-open">
           <MessageCircle size={21} strokeWidth={2.2} />
@@ -109,7 +146,7 @@ export function SupportChat() {
             ))}
             {fresh && (
               <div className="flex flex-wrap gap-2 pt-1">
-                {QUICK.map((q) => <button key={q.label} onClick={() => send(q.msg)} className="inline-flex items-center gap-1.5 text-[12.5px] px-3 py-2 rounded-full ring-1 ring-white/15 hover:ring-[#E3B651] hover:text-[#F4D47C] transition" data-testid={`button-chat-quick-${q.label}`}><q.icon size={14} />{q.label}</button>)}
+                {QUICK.map((q) => <button key={q.label} onClick={() => (q as any).prefill ? openChat((q as any).prefill) : send(q.msg)} className={`inline-flex items-center gap-1.5 text-[12.5px] px-3 py-2 rounded-full ring-1 transition ${(q as any).prefill ? "ring-[#E3B651]/60 text-[#F4D47C] bg-[#E3B651]/[0.08]" : "ring-white/15 hover:ring-[#E3B651] hover:text-[#F4D47C]"}`} data-testid={`button-chat-quick-${q.label}`}><q.icon size={14} />{q.label}</button>)}
               </div>
             )}
             {busy && <div className="flex items-center gap-2 text-white/50 text-[13px]"><Loader2 size={14} className="animate-spin" />Typing…</div>}
@@ -118,7 +155,7 @@ export function SupportChat() {
 
           <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="p-3 border-t border-white/10 flex items-end gap-2 bg-[#0B0812]" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
             <textarea ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
-              rows={1} maxLength={1500} placeholder="Ask about orders, sizing, shipping…" className="flex-1 resize-none max-h-28 bg-white/[0.06] rounded-xl px-3.5 py-2.5 text-[16px] sm:text-[14px] outline-none ring-1 ring-transparent focus:ring-[#E3B651]/60 placeholder:text-white/35" data-testid="input-chat" />
+              rows={1} maxLength={1500} placeholder="Describe what you need, or ask anything…" className="flex-1 resize-none max-h-28 bg-white/[0.06] rounded-xl px-3.5 py-2.5 text-[16px] sm:text-[14px] outline-none ring-1 ring-transparent focus:ring-[#E3B651]/60 placeholder:text-white/35" data-testid="input-chat" />
             <button type="submit" disabled={!input.trim() || busy} className="h-11 w-11 shrink-0 rounded-xl gold-bg grid place-items-center disabled:opacity-40" aria-label="Send" data-testid="button-chat-send"><Send size={17} /></button>
           </form>
         </div>

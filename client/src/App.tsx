@@ -1,3 +1,4 @@
+import { Returns, Terms, Privacy } from "@/pages/legal";
 import { Switch, Route, Router, useLocation } from "wouter";
 import { useEffect } from "react";
 import { useHashLocation } from "wouter/use-hash-location";
@@ -24,6 +25,9 @@ function AppRouter() {
       <Route path="/order/:number" component={OrderStatus} />
       <Route path="/track" component={Track} />
       <Route path="/policies" component={Policies} />
+      <Route path="/returns" component={Returns} />
+      <Route path="/terms" component={Terms} />
+      <Route path="/privacy" component={Privacy} />
       <Route path="/admin" component={Admin} />
       <Route component={NotFound} />
     </Switch>

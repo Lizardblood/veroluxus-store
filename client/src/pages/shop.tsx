@@ -2,7 +2,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link, useLocation, useSearch, useParams } from "wouter";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Minus, Plus, X, Check, Lock, Package, Truck, CircleCheck, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight, Sparkles, Minus, Plus, X, Check, Lock, Package, Truck, CircleCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useCart, money, img, type Card, type Config } from "@/lib/store";
 import { ProductCard, ProductSkeletons, TrustBar, Heartbeat, Logo } from "@/components/brand";
@@ -41,6 +41,9 @@ export function Home() {
               <Link href="/shop" className={goldBtn} data-testid="button-shop-now">Shop the collection <ArrowRight size={17} /></Link>
               <Link href="/shop?category=Scrub Sets" className={ghostBtn} data-testid="button-shop-sets">Scrub sets</Link>
             </div>
+            <button onClick={() => window.dispatchEvent(new CustomEvent("vx:open-chat", { detail: { prefill: "I'm looking for " } }))} className="mt-5 inline-flex items-center gap-2 text-[13.5px] text-white/65 hover:text-[#F4D47C] transition" data-testid="button-hero-assistant">
+              <Sparkles size={15} className="text-[#E3B651]" />Don't want to browse? Just tell us what you need.<ArrowRight size={14} />
+            </button>
             <Heartbeat className="w-64 mt-10 mx-auto lg:mx-0" />
           </div>
           <div className="relative mx-auto w-full max-w-[420px] lg:max-w-[460px] self-end">
@@ -130,7 +133,10 @@ export function Shop() {
         <div>
           <div className="text-[11px] tracking-[0.3em] uppercase text-[#A779F0]">Shop</div>
           <h1 className="font-display text-2xl sm:text-3xl gold-text mt-2" data-testid="text-shop-title">{title}</h1>
-          <p className="text-sm text-white/50 mt-1">{data ? `${data.total} styles` : " "}</p>
+          <p className="text-sm text-white/50 mt-1">{data ? `${data.total} styles` : " "}
+            <span className="text-white/25 mx-2">·</span>
+            <button onClick={() => window.dispatchEvent(new CustomEvent("vx:open-chat", { detail: { prefill: "I'm looking for " } }))} className="inline-flex items-center gap-1 text-white/60 hover:text-[#F4D47C] transition" data-testid="button-shop-assistant"><Sparkles size={13} className="text-[#E3B651]" />Describe it and we'll find it</button>
+          </p>
         </div>
         <form onSubmit={(e) => { e.preventDefault(); setParam("q", q.trim()); }} className="flex gap-2 w-full md:w-auto">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search jogger, lab coat, V-neck…" className="flex-1 md:w-72 h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-5 text-sm outline-none focus:ring-[#E3B651]" data-testid="input-search" />
@@ -346,6 +352,9 @@ export function Product() {
                     ))}
                   </div>
                 )}
+                {c.name === "Size" && picked && /^(?:[4-9]|1[0-9])\s*X(?:L)?$/i.test(picked) && (
+                  <p className="text-xs text-white/55 mt-2.5" data-testid="text-final-sale">Sizes 4X and up are made to order and final sale. Check the size chart before ordering. <Link href="/returns" className="underline hover:text-white">Returns</Link></p>
+                )}
               </div>
             );
           })}
@@ -454,6 +463,7 @@ export function Checkout() {
   const { data: cfg } = useQuery<Config>({ queryKey: ["/api/config"] });
   const [f, setF] = useState({ email: "", name: "", phone: "", address1: "", address2: "", city: "", state: "", zip: "" });
   const [err, setErr] = useState<Record<string, string>>({});
+  const [agree, setAgree] = useState(false);
   const items = cart.lines.map((l) => ({ productId: l.productId, variantId: l.variantId, qty: l.qty, attrs: l.attrs }));
   const { data: quote } = useQuery<{ subtotal: number; shipping: number; total: number }>({
     queryKey: ["/api/quote", JSON.stringify(items)], enabled: items.length > 0,
@@ -461,7 +471,7 @@ export function Checkout() {
   });
   const pay = useMutation({
     mutationFn: async () => {
-      const r = await (await apiRequest("POST", "/api/checkout", { ...f, state: f.state.toUpperCase(), items })).json();
+      const r = await (await apiRequest("POST", "/api/checkout", { ...f, state: f.state.toUpperCase(), items, acceptTerms: agree })).json();
       if (r.mode === "stripe") { window.top!.location.href = r.url; return r; }
       await apiRequest("POST", `/api/orders/${r.orderId}/test-pay`);
       return r;
@@ -478,6 +488,7 @@ export function Checkout() {
     if (f.city.trim().length < 2) er.city = "City required";
     if (!STATES.includes(f.state.toUpperCase())) er.state = "Choose a state";
     if (!/^\d{5}(-\d{4})?$/.test(f.zip)) er.zip = "5-digit ZIP";
+    if (!agree) er.agree = "Please agree to continue";
     setErr(er);
     if (!Object.keys(er).length) pay.mutate();
   };
@@ -529,7 +540,12 @@ export function Checkout() {
             <div className="flex justify-between"><span className="text-white/60">Shipping</span><span>{quote ? (quote.shipping ? money(quote.shipping) : "Free") : "…"}</span></div>
             <div className="flex justify-between text-base font-semibold pt-2"><span>Total</span><span className="text-[#E3B651]" data-testid="text-total">{quote ? money(quote.total) : "…"}</span></div>
           </div>
-          <button type="submit" disabled={pay.isPending || !quote} className={`${goldBtn} w-full mt-6`} data-testid="button-place-order">{pay.isPending ? "Processing…" : cfg?.livepayments ? <>Continue to secure payment <Lock size={15} /></> : <>Place preview order <Lock size={15} /></>}</button>
+          <label className="flex items-start gap-3 mt-6 text-[12.5px] text-white/65 leading-snug cursor-pointer" data-testid="label-agree">
+            <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); if (e.target.checked) setErr((x) => { const { agree: _, ...rest } = x; return rest; }); }} className="mt-0.5 w-[18px] h-[18px] shrink-0 accent-[#E3B651]" data-testid="checkbox-agree" />
+            <span>I agree to the <Link href="/terms" className="underline text-white/85 hover:text-[#F4D47C]">Terms of Use</Link> and <Link href="/returns" className="underline text-white/85 hover:text-[#F4D47C]">Return Policy</Link>, including that sizes 4X and up are final sale.</span>
+          </label>
+          {err.agree && <span className="text-xs text-red-400 mt-1.5 block" data-testid="text-agree-error">{err.agree}</span>}
+          <button type="submit" disabled={pay.isPending || !quote} className={`${goldBtn} w-full mt-4`} data-testid="button-place-order">{pay.isPending ? "Processing…" : cfg?.livepayments ? <>Continue to secure payment <Lock size={15} /></> : <>Place preview order <Lock size={15} /></>}</button>
           <p className="text-[11px] text-white/40 text-center mt-3">Payments processed securely by Stripe. We never see your card number.</p>
         </aside>
       </form>
@@ -609,7 +625,8 @@ export function Policies() {
       <div className="space-y-6 mt-6 text-sm text-white/70 leading-relaxed">
         <div><h2 className="font-semibold text-white mb-1">Shipping</h2><p>Orders ship from our US fulfillment partner and usually arrive within 3–7 business days after dispatch. Shipping is free on orders over $75. Tracking is emailed as soon as your package leaves the warehouse.</p></div>
         <div><h2 className="font-semibold text-white mb-1">Sizing</h2><p>Styles run in standard US scrub sizing from XXS to 12XL. Unisex styles fit relaxed; women's styles are tailored through the waist. Between sizes? Size up for stretch-free poplin.</p></div>
-        <div><h2 className="font-semibold text-white mb-1">Questions</h2><p>Reply to your order confirmation email and our team will help with sizing, order changes and delivery questions.</p></div>
+        <div><h2 className="font-semibold text-white mb-1">Returns & exchanges</h2><p>Unworn, unwashed items with tags can be returned or exchanged within 14 days of delivery. Extended sizes 4X and up are made to order and final sale. <Link href="/returns" className="underline hover:text-white">Read the full Return & Refund Policy</Link>.</p></div>
+        <div><h2 className="font-semibold text-white mb-1">Questions</h2><p>Tap <b className="text-white/85">Need help?</b> on any page for instant answers, or reply to your order confirmation email and our team will help with sizing, order changes and delivery questions.</p></div>
       </div>
     </div>
   );

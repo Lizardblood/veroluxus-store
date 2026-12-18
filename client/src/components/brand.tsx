@@ -129,12 +129,14 @@ export function Footer() {
           <div className="font-display text-[#E3B651] text-xs tracking-[0.2em] mb-3">HELP</div>
           <Link href="/track" className="block text-white/65 hover:text-white">Track your order</Link>
           <Link href="/policies" className="block text-white/65 hover:text-white">Shipping & sizing</Link>
-          <Link href="/policies" className="block text-white/65 hover:text-white">Size guide</Link>
+          <Link href="/returns" className="block text-white/65 hover:text-white" data-testid="link-returns">Returns & exchanges</Link>
+          <button onClick={() => window.dispatchEvent(new Event("vx:open-chat"))} className="block text-white/65 hover:text-white text-left" data-testid="link-footer-chat">Chat with us</button>
         </div>
       </div>
       <div className="gold-line" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 text-xs text-white/40 flex flex-wrap justify-between gap-2">
         <span>© {new Date().getFullYear()} Veroluxus Scrubs. All rights reserved.</span>
+        <span className="flex gap-4"><Link href="/terms" className="hover:text-white/70" data-testid="link-terms">Terms of Use</Link><Link href="/privacy" className="hover:text-white/70" data-testid="link-privacy">Privacy</Link><Link href="/returns" className="hover:text-white/70">Returns</Link></span>
         <Link href="/admin" className="hover:text-white/70" data-testid="link-admin">Owner</Link>
       </div>
     </footer>

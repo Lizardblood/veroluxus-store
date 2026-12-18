@@ -4,6 +4,7 @@ import { RMF, DROPSHIP_VARIANT, EXTRA_SERVICE_VARIANT, liveVariant, pricing } fr
 
 export const STORE_NAME = process.env.STORE_NAME || "Veroluxus Scrubs";
 
+const SITE = (process.env.SITE_URL || "https://www.veroluxus.com").replace(/\/$/, "");
 const now = () => new Date().toISOString();
 export function parseOrder(o: any) {
   if (!o) return o;
@@ -135,6 +136,48 @@ export async function onPaid(id: number, sendEmails = true) {
   return o;
 }
 
+export const POLICY_VERSION = "2026-12-18";
+/** Where customer replies go (orders@ cannot receive mail): SUPPORT_EMAIL, else the first OWNER_EMAIL address. */
+export const supportReplyTo = () => cleanEmails(process.env.SUPPORT_EMAIL)[0] || cleanEmails(process.env.OWNER_EMAIL)[0] || undefined;
+
+/** RMF's drop-ship procedure: after placing the order on rmfscrubs.com, email info@rmfscrubs.com so they ship
+ *  it on our behalf with a neutral (no RMF) label. Sent automatically when the owner marks an order placed. */
+export async function emailRmfDropship(o: any) {
+  const to = cleanEmails(process.env.RMF_EMAIL || "info@rmfscrubs.com").join(",");
+  const owner = cleanEmails(process.env.OWNER_EMAIL);
+  const ship = [o.name, o.address1, o.address2, `${o.city}, ${o.state} ${o.zip}`, "United States", o.phone ? `Phone: ${o.phone}` : ""].filter(Boolean).join("\n");
+  const items = o.items.map((l: any) => {
+    const a = [l.variantTitle, ...(l.attrs ? Object.entries(l.attrs).map(([k, v]) => `${k}: ${v}`) : [])].filter(Boolean).join(", ");
+    return `- ${l.qty} x ${l.title} (${a})${l.sku ? ` SKU ${l.sku}` : ""}`;
+  }).join("\n");
+  const subject = `Drop Ship Order #${o.rmf_order} - Process with Blank Labels (Neutral Label)`;
+  const text = `Hello RMF Scrubs team,
+
+We have placed order #${o.rmf_order} on rmfscrubs.com. This is a DROP SHIP order.
+
+Please process order with Blank Labels, Drop Ship Order:
+- Ship directly to our customer at the address below, on our behalf.
+- Neutral label only: no RMF branding, invoice, pricing or promotional material in the package.
+- The $2 drop-ship fee and neutral-label fee were added at checkout.
+
+RMF order number: #${o.rmf_order}
+Our reference: ${o.number}
+
+Ship to:
+${ship}
+
+Items:
+${items}
+
+Please reply with the tracking number once it ships, or if anything is out of stock or needs our attention.
+
+Thank you,
+${STORE_NAME}`;
+  const r = await sendEmail({ to, subject, text, replyTo: owner[0], cc: owner });
+  addLog(o.id, r.ok ? `Drop-ship email sent to RMF (${to}) for RMF #${o.rmf_order}` : `RMF drop-ship email FAILED (${r.error}) — email ${to} manually`);
+  return r;
+}
+
 // ---------- Email (optional, via Resend) ----------
 export async function notify(kind: string, o: any) {
   const key = process.env.RESEND_API_KEY;
@@ -150,12 +193,12 @@ export async function notify(kind: string, o: any) {
     text = `${lines}\n\nShip to: ${o.name}, ${o.address1} ${o.address2}, ${o.city}, ${o.state} ${o.zip}\n\nPlace at RMF (prefilled cart): ${o.rmf_cart_url}\n\n${o.issues.join("\n")}`;
   } else if (kind === "customer_confirmation") {
     subject = `${STORE_NAME}: order ${o.number} confirmed`;
-    text = `Hi ${o.name.split(" ")[0]},\n\nThanks for your order. We're preparing it now and will email tracking once it ships (usually 3–7 business days).\n\n${lines}\nTotal ${money(o.total)}\n\nTrack anytime with order number ${o.number} and this email.`;
+    text = `Hi ${o.name.split(" ")[0]},\n\nThanks for your order. We're preparing it now and will email tracking once it ships (usually 3–7 business days).\n\n${lines}\nTotal ${money(o.total)}\n\nTrack anytime with order number ${o.number} and this email at ${SITE}/#/track\n\nQuestions? Reply to this email or chat with us on our site. Unworn items can be returned within 14 days of delivery: ${SITE}/#/returns`;
   } else if (kind === "customer_shipped") {
     subject = `${STORE_NAME}: order ${o.number} has shipped`;
-    text = `Good news, your order is on the way.\n\nCarrier: ${o.carrier || "—"}\nTracking: ${o.tracking}\n\nOrder ${o.number}`;
+    text = `Good news, your order is on the way.\n\nCarrier: ${o.carrier || "—"}\nTracking: ${o.tracking}\n\nOrder ${o.number}\n\nQuestions? Reply to this email or chat with us at ${SITE}`;
   }
-  const r = await sendEmail({ to, subject, text });
+  const r = await sendEmail({ to, subject, text, ...(kind.startsWith("customer") ? { replyTo: supportReplyTo() } : {}) });
   addLog(o.id, r.ok ? `Email sent: ${kind}` : `Email failed: ${kind} (${r.error})`);
 }
 
@@ -165,14 +208,14 @@ export function cleanEmails(raw?: string | null): string[] {
   return Array.from(new Set((raw || "").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g) || []));
 }
 export const cleanEmail = (raw?: string | null) => cleanEmails(raw).join(",");
-export async function sendEmail(m: { to: string; subject: string; text: string; html?: string; replyTo?: string }) {
+export async function sendEmail(m: { to: string; subject: string; text: string; html?: string; replyTo?: string; cc?: string[] }) {
   const key = process.env.RESEND_API_KEY?.trim();
   const from = process.env.EMAIL_FROM?.trim();
   if (!key || !from) return { ok: false, error: "RESEND_API_KEY or EMAIL_FROM missing" };
   try {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: cleanEmails(m.to).length ? cleanEmails(m.to) : m.to, subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}), ...(m.replyTo ? { reply_to: m.replyTo } : {}) }),
+      body: JSON.stringify({ from, to: cleanEmails(m.to).length ? cleanEmails(m.to) : m.to, subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}), ...(m.replyTo ? { reply_to: m.replyTo } : {}), ...(m.cc?.length ? { cc: m.cc } : {}) }),
     });
     const body: any = await r.json().catch(() => ({}));
     if (!r.ok) { console.error("[email] resend error", r.status, body?.message); return { ok: false, error: `${r.status} ${body?.message || body?.name || "error"}` }; }
