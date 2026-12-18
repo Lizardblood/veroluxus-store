@@ -113,7 +113,7 @@ function SupportInbox({ adminKey }: { adminKey: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="font-display text-sm tracking-[0.15em] text-[#E3B651]">CUSTOMER SUPPORT {openCount > 0 && <span className="ml-2 gold-bg text-[11px] px-2 py-0.5 rounded-full font-sans tracking-normal">{openCount} open</span>}</div>
         <div className="flex items-center gap-3 text-xs">
-          <span className="text-white/55">Chat assistant: {data?.ai ? <b className="text-emerald-400">AI on</b> : <b className="text-amber-300">built-in mode</b>}</span>
+          <span className="text-white/55">Chat assistant: {data?.ai ? <b className="text-emerald-400">AI on ({data.ai})</b> : <b className="text-amber-300">built-in mode</b>}</span>
           {(["open", "closed"] as const).map((v) => <button key={v} onClick={() => setShow(v)} className={`px-3 h-8 rounded-full ring-1 capitalize ${show === v ? "gold-bg ring-transparent font-semibold" : "ring-white/15 text-white/70"}`}>{v}</button>)}
         </div>
       </div>

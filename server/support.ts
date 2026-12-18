@@ -156,24 +156,38 @@ async function anthropic(history: Msg[], out: Reply): Promise<string> {
   return "Let me connect you with our team so nothing gets missed.";
 }
 
-async function openai(history: Msg[], out: Reply): Promise<string> {
-  const key = process.env.OPENAI_API_KEY!.trim();
-  const model = process.env.AI_MODEL || "gpt-5.4-mini";
+/** OpenAI-compatible Chat Completions (OpenAI direct, or OpenRouter). */
+async function openaiCompat(p: { url: string; key: string; model: string; headers?: Record<string, string>; effort?: boolean }, history: Msg[], out: Reply): Promise<string> {
   const transcript = history.map((m) => `${m.role === "user" ? "Customer" : "Assistant"}: ${m.content}`).join("\n");
   const msgs: any[] = [{ role: "system", content: SYSTEM() }, ...history];
   const tools = TOOLS.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } }));
   for (let step = 0; step < 6; step++) {
-    const r = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, messages: msgs, tools }),
-    });
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 45_000);
+    const r = await fetch(p.url, {
+      method: "POST", signal: ctl.signal,
+      headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json", ...(p.headers || {}) },
+      body: JSON.stringify({ model: p.model, messages: msgs, tools, ...(p.effort ? { reasoning_effort: "low" } : {}) }),
+    }).finally(() => clearTimeout(timer));
     const j: any = await r.json();
-    if (!r.ok) throw new Error(`openai ${r.status} ${j?.error?.message || ""}`);
-    const m = j.choices[0].message; msgs.push(m);
+    if (!r.ok) throw new Error(`${p.model} ${r.status} ${j?.error?.message || ""}`);
+    const m = j.choices[0].message; msgs.push({ role: "assistant", content: m.content ?? "", ...(m.tool_calls ? { tool_calls: m.tool_calls } : {}) });
     if (!m.tool_calls?.length) return (m.content || "").trim();
-    for (const c of m.tool_calls) msgs.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(await runTool(c.function.name, JSON.parse(c.function.arguments || "{}"), transcript, out)) });
+    for (const c of m.tool_calls) {
+      let args = {}; try { args = JSON.parse(c.function.arguments || "{}"); } catch {}
+      msgs.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(await runTool(c.function.name, args, transcript, out)) });
+    }
   }
   return "Let me connect you with our team so nothing gets missed.";
+}
+
+/** Configured AI providers in priority order; each is tried before falling back to built-in mode. */
+function providers() {
+  const list: { name: string; run: (h: Msg[], o: Reply) => Promise<string> }[] = [];
+  const oa = process.env.OPENAI_API_KEY?.trim(), or = process.env.OPENROUTER_API_KEY?.trim(), an = process.env.ANTHROPIC_API_KEY?.trim();
+  if (oa) list.push({ name: "openai", run: (h, o) => openaiCompat({ url: "https://api.openai.com/v1/chat/completions", key: oa, model: process.env.AI_MODEL || "gpt-6.2-sol", effort: true }, h, o) });
+  if (an) list.push({ name: "anthropic", run: anthropic });
+  if (or) list.push({ name: "openrouter", run: (h, o) => openaiCompat({ url: "https://openrouter.ai/api/v1/chat/completions", key: or, model: process.env.OPENROUTER_MODEL || "openai/gpt-6.2-sol", headers: { "HTTP-Referer": SITE, "X-Title": STORE_NAME } }, h, o) });
+  return list;
 }
 
 // ---------------- Built-in assistant (no AI key) ----------------
@@ -203,7 +217,7 @@ function basic(history: Msg[], form?: any): Reply {
   return { mode: "basic", text: "I want to make sure you get the right answer. I can track an order, help with sizing and shipping, or find products — or our team can reply by email within 1 business day.", ask: "handoff" };
 }
 
-let aiDownUntil = 0;
+const aiDown: Record<string, number> = {};
 export async function chat(history: Msg[], form?: any): Promise<Reply> {
   history = history.filter((m) => m && typeof m.content === "string" && m.content.trim()).slice(-16).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content.slice(0, 2000) }));
   if (form?.handoff) {
@@ -214,17 +228,18 @@ export async function chat(history: Msg[], form?: any): Promise<Reply> {
   }
   if (form?.number) return basic(history, form);
   if (!history.length) return { mode: "basic", text: "How can I help?" };
-  const hasAI = !!(process.env.ANTHROPIC_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim());
-  if (hasAI && Date.now() > aiDownUntil) {
+  for (const p of providers()) {
+    if ((aiDown[p.name] || 0) > Date.now()) continue;
     const out: Reply = { mode: "ai", text: "" };
     try {
-      out.text = process.env.ANTHROPIC_API_KEY?.trim() ? await anthropic(history, out) : await openai(history, out);
+      out.text = await p.run(history, out);
       if (out.text) return out;
     } catch (e: any) {
-      console.error("[support] AI failed, using built-in:", e.message);
-      aiDownUntil = Date.now() + 5 * 60_000;
+      console.error(`[support] ${p.name} failed:`, e.message);
+      aiDown[p.name] = Date.now() + 5 * 60_000;
+      if (out.ticket) return { ...out, text: `Thank you — your request is with our team (ref ${out.ticket}). You'll get a reply by email within 1 business day.` };
     }
   }
   return basic(history);
 }
-export const aiEnabled = () => !!(process.env.ANTHROPIC_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim());
+export const aiEnabled = () => providers().map((p) => p.name).join(" + ");
