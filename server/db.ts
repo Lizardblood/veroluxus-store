@@ -52,3 +52,5 @@ export function setSetting(key: string, value: string) {
 }
 
 try { sqlite.exec("ALTER TABLE products ADD COLUMN img_ok INTEGER DEFAULT 1"); } catch {}
+try { sqlite.exec("ALTER TABLE products ADD COLUMN choices TEXT DEFAULT '[]'"); } catch {}
+try { sqlite.exec("ALTER TABLE products ADD COLUMN details TEXT"); } catch {}

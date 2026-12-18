@@ -325,3 +325,6 @@ body { font-family: Manrope, sans-serif; -webkit-font-smoothing: antialiased; }
 .purple-glow { background: radial-gradient(60% 60% at 70% 40%, rgba(110,40,190,.38), transparent 70%), radial-gradient(40% 50% at 10% 90%, rgba(217,168,62,.12), transparent 70%); }
 .fade-edges { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 82%, transparent 100%), linear-gradient(to bottom,#000 80%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 82%, transparent 100%); }
 .product-img { background:#fff; }
+
+.no-scrollbar::-webkit-scrollbar{display:none}
+.no-scrollbar{-ms-overflow-style:none;scrollbar-width:none;overscroll-behavior-x:contain}

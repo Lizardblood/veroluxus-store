@@ -31,7 +31,7 @@ export function updateOrder(id: number, fields: Record<string, any>, msg?: strin
 }
 
 /** Price the cart from the server's catalog (never trust client prices). */
-export function priceCart(items: { productId: number; variantId: number; qty: number }[]) {
+export function priceCart(items: { productId: number; variantId: number; qty: number; attrs?: Record<string, string> }[]) {
   const lines: any[] = [];
   for (const it of items) {
     const p = sqlite.prepare("SELECT * FROM products WHERE id=?").get(it.productId) as any;
@@ -39,7 +39,22 @@ export function priceCart(items: { productId: number; variantId: number; qty: nu
     const v = JSON.parse(p.variants).find((x: any) => x.id === it.variantId);
     if (!v || !v.available) throw new Error(`${p.title} (${v?.options?.join(" / ") || "option"}) just sold out.`);
     const qty = Math.max(1, Math.min(50, Math.floor(it.qty)));
-    lines.push({ productId: p.id, handle: p.handle, variantId: v.id, title: p.title, variantTitle: v.options.filter((x: string) => x !== "Default Title").join(" / ") || "One size", image: JSON.parse(p.images)[0], qty, price: v.price, cost: v.cost });
+    // Sizes/colors configured at RMF outside Shopify variants: validate and add any size upcharge.
+    const choices = JSON.parse(p.choices || "[]") as any[];
+    const attrs: Record<string, string> = {};
+    const addons: { id: number; qty: number }[] = [];
+    let addPrice = 0, addCost = 0, manualUpcharge = false;
+    for (const c of choices) {
+      const pick = it.attrs?.[c.name];
+      const val = c.values.find((x: any) => x.v === pick);
+      if (!val) throw new Error(`Please choose a ${c.name.toLowerCase()} for ${p.title}.`);
+      attrs[c.name] = val.v;
+      addPrice += val.addPrice; addCost += val.addCost;
+      if (val.addon) addons.push({ id: val.addon, qty }); else if (val.addCost > 0) manualUpcharge = true;
+    }
+    const vt = v.options.filter((x: string) => x !== "Default Title").join(" / ");
+    const variantTitle = choices.length ? choices.map((c) => attrs[c.name]).join(" / ") : vt || "One size";
+    lines.push({ productId: p.id, handle: p.handle, variantId: v.id, title: p.title, variantTitle, attrs, addons, manualUpcharge, image: JSON.parse(p.images)[0], qty, price: round(v.price + addPrice), cost: round(v.cost + addCost), baseCost: v.cost });
   }
   const subtotal = round(lines.reduce((s, l) => s + l.price * l.qty, 0));
   const pr = pricing();
@@ -69,10 +84,14 @@ export function createOrder(body: any, priced: ReturnType<typeof priceCart>, mod
 export function buildRmfCartUrl(o: any) {
   const goods = o.items.reduce((s: number, l: any) => s + l.cost * l.qty, 0);
   const labelQty = Math.max(1, Math.ceil(goods * 0.01));
-  const parts = [...o.items.map((l: any) => `${l.variantId}:${l.qty}`), `${DROPSHIP_VARIANT}:1`, `${EXTRA_SERVICE_VARIANT}:${labelQty}`];
+  const addonParts = o.items.flatMap((l: any) => (l.addons || []).map((a: any) => `${a.id}:${a.qty}`));
+  const parts = [...o.items.map((l: any) => `${l.variantId}:${l.qty}`), ...addonParts, `${DROPSHIP_VARIANT}:1`, `${EXTRA_SERVICE_VARIANT}:${labelQty}`];
   const [first, ...rest] = o.name.trim().split(/\s+/);
   const q = new URLSearchParams({
-    note: `Process order with Blank Labels, Drop Ship Order. Neutral label (no RMF branding). Ship to customer below. Ref ${o.number}`,
+    note: `Process order with Blank Labels, Drop Ship Order. Neutral label (no RMF branding). Ship to customer below. Ref ${o.number}` +
+      (o.items.some((l: any) => l.attrs && Object.keys(l.attrs).length)
+        ? `\nItems: ` + o.items.map((l: any) => `${l.qty}x ${l.title}` + (l.attrs && Object.keys(l.attrs).length ? ` (${Object.entries(l.attrs).map(([k, v]) => `${k}: ${v}`).join(", ")})` : "")).join("; ")
+        : ""),
     "checkout[shipping_address][first_name]": first || o.name,
     "checkout[shipping_address][last_name]": rest.join(" ") || ".",
     "checkout[shipping_address][address1]": o.address1,
@@ -98,8 +117,10 @@ export async function onPaid(id: number, sendEmails = true) {
       if (!v) issues.push(`${l.title} (${l.variantTitle}) no longer listed at RMF`);
       else {
         if (!v.available) issues.push(`${l.title} (${l.variantTitle}) is out of stock at RMF`);
-        if (v.cost > l.cost + 0.01) issues.push(`${l.title}: RMF cost rose from $${l.cost.toFixed(2)} to $${v.cost.toFixed(2)}`);
-        liveGoods += v.cost * l.qty;
+        const base = l.baseCost ?? l.cost;
+        if (v.cost > base + 0.01) issues.push(`${l.title}: RMF cost rose from $${base.toFixed(2)} to $${v.cost.toFixed(2)}`);
+        liveGoods += (v.cost + (l.cost - base)) * l.qty;
+        if (l.manualUpcharge) issues.push(`${l.title} (${l.variantTitle}): RMF charges a size upcharge for this size — confirm it was added at RMF checkout`);
       }
     } catch {
       issues.push(`Could not reach RMF to verify ${l.title}; check before placing`);

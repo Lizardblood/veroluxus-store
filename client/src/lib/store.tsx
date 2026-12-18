@@ -1,9 +1,9 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 
-export type CartLine = { productId: number; variantId: number; title: string; variantTitle: string; image: string; price: number; qty: number };
+export type CartLine = { key: string; productId: number; variantId: number; attrs?: Record<string, string>; title: string; variantTitle: string; image: string; price: number; qty: number };
 type Ctx = {
   lines: CartLine[]; open: boolean; setOpen: (b: boolean) => void;
-  add: (l: CartLine) => void; setQty: (variantId: number, qty: number) => void; clear: () => void;
+  add: (l: CartLine) => void; setQty: (key: string, qty: number) => void; clear: () => void;
   count: number; subtotal: number;
 };
 const CartCtx = createContext<Ctx>(null as any);
@@ -13,13 +13,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const add = (l: CartLine) => {
     setLines((prev) => {
-      const ex = prev.find((p) => p.variantId === l.variantId);
-      return ex ? prev.map((p) => (p.variantId === l.variantId ? { ...p, qty: Math.min(50, p.qty + l.qty) } : p)) : [...prev, l];
+      const ex = prev.find((p) => p.key === l.key);
+      return ex ? prev.map((p) => (p.key === l.key ? { ...p, qty: Math.min(50, p.qty + l.qty) } : p)) : [...prev, l];
     });
     setOpen(true);
   };
-  const setQty = (variantId: number, qty: number) =>
-    setLines((prev) => (qty <= 0 ? prev.filter((p) => p.variantId !== variantId) : prev.map((p) => (p.variantId === variantId ? { ...p, qty: Math.min(50, qty) } : p))));
+  const setQty = (key: string, qty: number) =>
+    setLines((prev) => (qty <= 0 ? prev.filter((p) => p.key !== key) : prev.map((p) => (p.key === key ? { ...p, qty: Math.min(50, qty) } : p))));
   const clear = () => setLines([]);
   const count = lines.reduce((s, l) => s + l.qty, 0);
   const subtotal = Math.round(lines.reduce((s, l) => s + l.qty * l.price, 0) * 100) / 100;

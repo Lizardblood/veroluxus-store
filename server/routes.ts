@@ -39,7 +39,7 @@ const checkoutSchema = z.object({
   email: z.string().email(), name: z.string().min(2), phone: z.string().optional(),
   address1: z.string().min(3), address2: z.string().optional(), city: z.string().min(2),
   state: z.string().length(2), zip: z.string().regex(/^\d{5}(-\d{4})?$/),
-  items: z.array(z.object({ productId: z.number(), variantId: z.number(), qty: z.number() })).min(1),
+  items: z.array(z.object({ productId: z.number(), variantId: z.number(), qty: z.number(), attrs: z.record(z.string(), z.string()).optional() })).min(1),
 });
 
 async function stripe(path: string, params?: Record<string, string>) {
@@ -93,7 +93,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (!p) return res.status(404).json({ message: "Not found" });
     const variants = JSON.parse(p.variants).map(({ cost, rawTitle, sku, ...v }: any) => v);
     const related = (sqlite.prepare("SELECT * FROM products WHERE category=? AND id<>? AND available=1 ORDER BY COALESCE(rmf_rank,999) LIMIT 4").all(p.category, p.id) as any[]).map(card);
-    res.json({ ...card(p), body: p.body, images: JSON.parse(p.images), options: JSON.parse(p.options), variants, related });
+    const choices = JSON.parse(p.choices || "[]").map((c: any) => ({ name: c.name, values: c.values.map(({ v, hex, addPrice }: any) => ({ v, hex, addPrice })) }));
+    const details = p.details ? JSON.parse(p.details) : null;
+    res.json({ ...card(p), body: p.body, images: JSON.parse(p.images), options: JSON.parse(p.options), variants, choices, details, related });
   });
 
   app.post("/api/quote", (req, res) => {

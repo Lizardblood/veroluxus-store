@@ -114,8 +114,8 @@ function OrderRow({ o, act, busy }: any) {
       {o.issues.length > 0 && <div className="mt-3 rounded-lg bg-amber-500/10 ring-1 ring-amber-500/30 p-3 text-sm text-amber-200 space-y-1">{o.issues.map((i: string) => <div key={i} className="flex gap-2"><AlertTriangle size={15} className="shrink-0 mt-0.5" />{i}</div>)}</div>}
       <div className="grid md:grid-cols-[1fr_auto] gap-5 mt-4">
         <div className="space-y-2">
-          {o.items.map((l: any) => (
-            <div key={l.variantId} className="flex gap-3 text-sm items-center">
+          {o.items.map((l: any, i: number) => (
+            <div key={i} className="flex gap-3 text-sm items-center">
               <img src={img(l.image, 120)} alt="" className="w-10 h-12 rounded bg-white object-contain" />
               <div className="flex-1 min-w-0"><div className="line-clamp-1">{l.title}</div><div className="text-xs text-white/50">{l.variantTitle} · Qty {l.qty} · RMF {money(l.cost)}</div></div>
             </div>

@@ -1,6 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link, useLocation, useSearch, useParams } from "wouter";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowRight, Minus, Plus, X, Check, Lock, Package, Truck, CircleCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useCart, money, img, type Card, type Config } from "@/lib/store";
@@ -164,45 +165,190 @@ export function Shop() {
 }
 
 // ---------------- Product ----------------
-type Detail = Card & { body: string; images: string[]; options: { name: string; values: string[] }[]; variants: { id: number; options: string[]; price: number; available: boolean }[]; related: Card[] };
+type ChoiceVal = { v: string; hex?: string; addPrice: number };
+type Details = { intro: string[]; features: string[]; charts: { head: string[]; rows: string[][] }[]; care: string[] };
+type Detail = Card & { body: string; images: string[]; options: { name: string; values: string[] }[]; variants: { id: number; options: string[]; price: number; available: boolean }[]; choices: { name: string; values: ChoiceVal[] }[]; details: Details | null; related: Card[] };
+
+/** Swipeable gallery: native scroll-snap (touch/trackpad swipe), arrows, dots, thumbnails, fullscreen view. */
+function Gallery({ images, title }: { images: string[]; title: string }) {
+  const [idx, setIdx] = useState(0);
+  const [zoom, setZoom] = useState(false);
+  const track = useRef<HTMLDivElement>(null);
+  const zTrack = useRef<HTMLDivElement>(null);
+  const n = images.length;
+  const go = (i: number, el = track.current, smooth = true) => {
+    const t = Math.max(0, Math.min(n - 1, i));
+    el?.scrollTo({ left: t * el.clientWidth, behavior: smooth ? "smooth" : "auto" });
+    setIdx(t);
+  };
+  const onScroll = (el: HTMLDivElement | null) => { if (el) { const i = Math.round(el.scrollLeft / el.clientWidth); if (i !== idx) setIdx(i); } };
+  useEffect(() => { setIdx(0); track.current?.scrollTo({ left: 0 }); }, [images[0]]);
+  useEffect(() => {
+    if (!zoom) return;
+    requestAnimationFrame(() => go(idx, zTrack.current, false));
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setZoom(false); if (e.key === "ArrowRight") go(idx + 1, zTrack.current); if (e.key === "ArrowLeft") go(idx - 1, zTrack.current); };
+    document.body.style.overflow = "hidden"; window.addEventListener("keydown", k);
+    return () => { document.body.style.overflow = ""; window.removeEventListener("keydown", k); };
+  }, [zoom, idx]);
+  const arrow = "absolute top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/55 backdrop-blur grid place-items-center text-white ring-1 ring-white/15 hover:ring-[#E3B651] transition disabled:opacity-0";
+  const dots = (light = false) => n > 1 && (
+    <div className="flex justify-center gap-1.5 mt-3" role="tablist">
+      {images.map((_, i) => <button key={i} onClick={() => go(i, zoom ? zTrack.current : track.current)} aria-label={`Image ${i + 1}`} className={`h-1.5 rounded-full transition-all ${i === idx ? "w-6 gold-bg" : `w-1.5 ${light ? "bg-white/40" : "bg-white/25"}`}`} />)}
+    </div>
+  );
+  return (
+    <div className="max-w-[614px]">
+      <div className="relative group">
+        <div ref={track} onScroll={() => onScroll(track.current)} className="flex overflow-x-auto snap-x snap-mandatory no-scrollbar rounded-2xl ring-1 ring-white/5 aspect-[4/5]" style={{ scrollbarWidth: "none" }} data-testid="gallery-track">
+          {images.map((s, i) => (
+            <button key={s + i} onClick={() => setZoom(true)} className="relative shrink-0 w-full h-full snap-center product-img cursor-zoom-in" aria-label="View full screen">
+              <img src={img(s, 1228)} srcSet={`${img(s, 800)} 800w, ${img(s, 1228)} 1228w, ${img(s, 1600)} 1600w`} sizes="(min-width: 768px) 614px, 100vw" alt={`${title} — image ${i + 1}`} loading={i ? "lazy" : "eager"} draggable={false} className="absolute inset-0 w-full h-full object-contain p-3 select-none" data-testid={i === 0 ? "img-product-main" : undefined} />
+            </button>
+          ))}
+        </div>
+        {n > 1 && <>
+          <button onClick={() => go(idx - 1)} disabled={idx === 0} className={`${arrow} left-3 hidden md:grid`} aria-label="Previous image" data-testid="button-gallery-prev"><ChevronLeft size={20} /></button>
+          <button onClick={() => go(idx + 1)} disabled={idx === n - 1} className={`${arrow} right-3 hidden md:grid`} aria-label="Next image" data-testid="button-gallery-next"><ChevronRight size={20} /></button>
+          <div className="absolute top-3 right-3 text-[11px] px-2 py-0.5 rounded-full bg-black/55 text-white/85 md:hidden">{idx + 1} / {n}</div>
+        </>}
+      </div>
+      {dots()}
+      {n > 1 && (
+        <div className="hidden md:flex gap-2.5 mt-3 overflow-x-auto pb-1">
+          {images.map((s, i) => (
+            <button key={s + i} onClick={() => go(i)} className={`shrink-0 w-[72px] h-[88px] rounded-lg overflow-hidden product-img ring-2 transition ${i === idx ? "ring-[#E3B651]" : "ring-transparent opacity-70 hover:opacity-100"}`} data-testid={`button-thumb-${i}`}>
+              <img src={img(s, 200)} alt="" className="w-full h-full object-contain p-1" />
+            </button>
+          ))}
+        </div>
+      )}
+      {zoom && createPortal(
+        <div className="fixed inset-0 z-[100] bg-[#07050B] flex flex-col" role="dialog" aria-modal="true" data-testid="gallery-lightbox">
+          <div className="flex justify-between items-center p-4 text-sm text-white/70"><span>{idx + 1} / {n}</span><button onClick={() => setZoom(false)} className="w-10 h-10 rounded-full ring-1 ring-white/20 grid place-items-center hover:ring-[#E3B651]" aria-label="Close" data-testid="button-lightbox-close"><X size={18} /></button></div>
+          <div className="relative flex-1 min-h-0">
+            <div ref={zTrack} onScroll={() => onScroll(zTrack.current)} className="flex h-full overflow-x-auto snap-x snap-mandatory no-scrollbar" style={{ scrollbarWidth: "none" }}>
+              {images.map((s, i) => (
+                <div key={s + i} className="shrink-0 w-full h-full snap-center grid place-items-center px-3">
+                  <img src={img(s, 1800)} alt={`${title} — image ${i + 1}`} className="max-w-full max-h-full object-contain rounded-xl bg-white" draggable={false} />
+                </div>
+              ))}
+            </div>
+            {n > 1 && <>
+              <button onClick={() => go(idx - 1, zTrack.current)} disabled={idx === 0} className={`${arrow} left-4 hidden md:grid`} aria-label="Previous image"><ChevronLeft size={20} /></button>
+              <button onClick={() => go(idx + 1, zTrack.current)} disabled={idx === n - 1} className={`${arrow} right-4 hidden md:grid`} aria-label="Next image"><ChevronRight size={20} /></button>
+            </>}
+          </div>
+          <div className="pb-6">{dots(true)}</div>
+        </div>, document.body
+      )}
+    </div>
+  );
+}
+
+function ProductDetails({ d, fallback }: { d: Details | null; fallback: string }) {
+  const [unit, setUnit] = useState(0);
+  if (!d || (!d.intro.length && !d.features.length && !d.charts.length && !d.care.length)) {
+    return fallback ? <div className="mt-8"><div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-3">DETAILS</div><p className="text-sm text-white/65 leading-relaxed">{fallback.slice(0, 900)}</p></div> : null;
+  }
+  const chart = d.charts[Math.min(unit, d.charts.length - 1)];
+  return (
+    <div className="mt-9 space-y-7">
+      {(d.intro.length > 0 || d.features.length > 0) && (
+        <div>
+          <div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-3">DETAILS</div>
+          {d.intro.map((t, i) => <p key={i} className="text-sm text-white/70 leading-relaxed mb-3">{t}</p>)}
+          {d.features.length > 0 && <ul className="grid sm:grid-cols-2 gap-x-6 gap-y-2 mt-2">{d.features.map((f, i) => <li key={i} className="flex gap-2.5 text-sm text-white/75"><Check size={15} className="text-[#E3B651] shrink-0 mt-0.5" />{f}</li>)}</ul>}
+        </div>
+      )}
+      {chart && (
+        <div id="size-chart" className="scroll-mt-28">
+          <div className="flex items-center justify-between mb-3">
+            <div className="font-display text-sm tracking-[0.2em] text-[#E3B651]">SIZE CHART</div>
+            {d.charts.length > 1 && <div className="flex rounded-full ring-1 ring-white/15 p-0.5 text-xs">{d.charts.map((_, i) => <button key={i} onClick={() => setUnit(i)} className={`px-3 py-1 rounded-full ${i === unit ? "gold-bg font-semibold" : "text-white/60"}`}>{i === 0 ? "Inches" : i === 1 ? "Centimeters" : `Chart ${i + 1}`}</button>)}</div>}
+          </div>
+          <div className="overflow-x-auto rounded-xl ring-1 ring-white/10" data-testid="table-size-chart">
+            <table className="w-full text-[13px] whitespace-nowrap">
+              <thead><tr className="bg-white/[0.06]">{chart.head.map((h, i) => <th key={i} className={`px-3.5 py-2.5 font-semibold text-white/90 ${i === 0 ? "text-left sticky left-0 bg-[#15111C]" : "text-center"}`}>{h}</th>)}</tr></thead>
+              <tbody>{chart.rows.map((r, ri) => <tr key={ri} className="border-t border-white/[0.06] odd:bg-white/[0.015]">{r.map((c, ci) => <td key={ci} className={`px-3.5 py-2 ${ci === 0 ? "font-semibold text-[#F4D47C] sticky left-0 bg-[#0D0A12]" : "text-center text-white/70"}`}>{c}</td>)}</tr>)}</tbody>
+            </table>
+          </div>
+          <p className="text-xs text-white/45 mt-2">Body measurements. Between sizes? We recommend sizing up.</p>
+        </div>
+      )}
+      {d.care.length > 0 && (
+        <div><div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-3">CARE</div><ul className="space-y-1.5">{d.care.map((c, i) => <li key={i} className="text-sm text-white/65 flex gap-2.5"><span className="text-[#E3B651]">·</span>{c}</li>)}</ul></div>
+      )}
+    </div>
+  );
+}
+
 export function Product() {
   const { id } = useParams<{ id: string }>();
   const { data, isLoading } = useQuery<Detail>({ queryKey: ["/api/products", id] });
   const { data: cfg } = useQuery<Config>({ queryKey: ["/api/config"] });
   const cart = useCart();
+  const { toast } = useToast();
   const [sel, setSel] = useState<string[]>([]);
-  const [imgIdx, setImgIdx] = useState(0);
+  const [attrs, setAttrs] = useState<Record<string, string>>({});
+  const [missing, setMissing] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
   useEffect(() => {
-    if (data) { const first = data.variants.find((v) => v.available) || data.variants[0]; setSel(first.options); setImgIdx(0); setQty(1); window.scrollTo({ top: 0 }); }
+    if (data) { const first = data.variants.find((v) => v.available) || data.variants[0]; setSel(first.options); setAttrs({}); setMissing([]); setQty(1); window.scrollTo({ top: 0 }); }
   }, [data?.id]);
   const variant = useMemo(() => data?.variants.find((v) => v.options.every((o, i) => o === sel[i])), [data, sel]);
   if (isLoading || !data) return <div className={`${wrap} pt-10 grid md:grid-cols-2 gap-10`}><div className="aspect-[4/5] rounded-2xl bg-white/5 animate-pulse" /><div className="space-y-4"><div className="h-8 bg-white/5 rounded w-3/4 animate-pulse" /><div className="h-6 bg-white/5 rounded w-1/4 animate-pulse" /></div></div>;
   const availableFor = (optIdx: number, val: string) => data.variants.some((v) => v.available && v.options[optIdx] === val && v.options.every((o, i) => i === optIdx || i > optIdx || o === sel[i]));
+  const choices = data.choices || [];
+  const extra = choices.reduce((s, c) => s + (c.values.find((x) => x.v === attrs[c.name])?.addPrice || 0), 0);
+  const unitPrice = (variant?.price ?? data.price) + extra;
+  const addToBag = () => {
+    if (!variant) return;
+    const miss = choices.filter((c) => !attrs[c.name]).map((c) => c.name);
+    if (miss.length) { setMissing(miss); toast({ title: `Please select a ${miss.join(" and ").toLowerCase()}` }); document.getElementById(`choice-${miss[0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+    const vt = choices.length ? choices.map((c) => attrs[c.name]).join(" / ") : variant.options.filter((x) => x !== "Default Title").join(" / ") || "One size";
+    cart.add({ key: `${variant.id}|${choices.map((c) => attrs[c.name]).join("|")}`, productId: data.id, variantId: variant.id, attrs: choices.length ? { ...attrs } : undefined, title: data.title, variantTitle: vt, image: data.image, price: Math.round(unitPrice * 100) / 100, qty });
+  };
   return (
     <div className={`${wrap} pt-8`}>
       <div className="text-xs text-white/45 mb-5"><Link href="/shop" className="hover:text-white">Shop</Link> / <Link href={`/shop?category=${encodeURIComponent(data.category)}`} className="hover:text-white">{data.category}</Link></div>
       <div className="grid md:grid-cols-[1.05fr_1fr] gap-8 lg:gap-14">
-        <div className="md:sticky md:top-28 self-start">
-          <div className="relative aspect-[4/5] max-w-[614px] rounded-2xl overflow-hidden product-img ring-1 ring-white/5">
-            <img src={img(data.images[imgIdx], 1228)} alt={data.title} className="absolute inset-0 w-full h-full object-contain p-3" data-testid="img-product-main" />
-          </div>
-          {data.images.length > 1 && (
-            <div className="flex gap-2.5 mt-3 overflow-x-auto pb-1">
-              {data.images.map((s, i) => (
-                <button key={s} onClick={() => setImgIdx(i)} className={`shrink-0 w-[72px] h-[88px] rounded-lg overflow-hidden product-img ring-2 transition ${i === imgIdx ? "ring-[#E3B651]" : "ring-transparent opacity-70 hover:opacity-100"}`} data-testid={`button-thumb-${i}`}>
-                  <img src={img(s, 200)} alt="" className="w-full h-full object-contain p-1" />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <div className="md:sticky md:top-28 self-start -mx-4 sm:mx-0 px-4 sm:px-0"><Gallery images={data.images} title={data.title} /></div>
         <div className="pb-24 md:pb-0">
           <div className="flex gap-2">{data.trending && <span className="gold-bg text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">Trending</span>}{data.isNew && <span className="bg-[#5B1FA6] text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">New</span>}</div>
           <h1 className="font-display text-xl sm:text-2xl leading-snug mt-3 text-white" data-testid="text-product-title">{data.title}</h1>
-          <div className="text-2xl font-semibold text-[#E3B651] mt-3" data-testid="text-product-price">{money(variant?.price ?? data.price)}</div>
+          <div className="text-2xl font-semibold text-[#E3B651] mt-3" data-testid="text-product-price">{money(unitPrice)}</div>
           <div className="text-xs text-white/50 mt-1">{cfg && `Free shipping over ${money(cfg.freeShipOver)}`}</div>
           <div className="gold-line my-6" />
+          {choices.map((c) => {
+            const picked = attrs[c.name];
+            const err = missing.includes(c.name) && !picked;
+            const pick = (v: string) => { setAttrs((a) => ({ ...a, [c.name]: v })); setMissing((m) => m.filter((x) => x !== c.name)); };
+            return (
+              <div key={c.name} id={`choice-${c.name}`} className="mb-6 scroll-mt-28">
+                <div className="flex items-baseline justify-between mb-2.5 text-sm">
+                  <div><span className={err ? "text-red-400" : "text-white/55"}>{c.name}:</span> <span className="font-semibold">{picked || <span className={err ? "text-red-400 font-normal" : "text-white/40 font-normal"}>Select a {c.name.toLowerCase()}</span>}</span></div>
+                  {c.name === "Size" && data.details?.charts.length ? <a href="#size-chart" onClick={(e) => { e.preventDefault(); document.getElementById("size-chart")?.scrollIntoView({ behavior: "smooth" }); }} className="text-xs underline underline-offset-4 text-white/60 hover:text-[#E3B651]">Size chart</a> : null}
+                </div>
+                {c.name === "Color" ? (
+                  <div className="flex flex-wrap gap-2.5">
+                    {c.values.map((v) => (
+                      <button key={v.v} onClick={() => pick(v.v)} title={v.v} aria-label={v.v} aria-pressed={picked === v.v} className={`group flex items-center gap-2 h-10 pl-1.5 pr-3.5 rounded-full ring-1 transition text-[13px] ${picked === v.v ? "ring-[#E3B651] bg-[#E3B651]/10 text-[#F4D47C] font-semibold" : "ring-white/15 hover:ring-white/40 text-white/80"}`} data-testid={`button-color-${v.v}`}>
+                        <span className="w-7 h-7 rounded-full ring-1 ring-white/25 shadow-inner" style={{ background: v.hex || "#888" }} />{v.v}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {c.values.map((v) => (
+                      <button key={v.v} onClick={() => pick(v.v)} aria-pressed={picked === v.v} className={`min-w-[52px] h-11 px-3.5 rounded-lg text-[13px] ring-1 transition flex flex-col items-center justify-center leading-tight ${picked === v.v ? "ring-[#E3B651] bg-[#E3B651]/10 text-[#F4D47C] font-semibold" : err ? "ring-red-400/50" : "ring-white/15 hover:ring-white/40"}`} data-testid={`button-size-${v.v}`}>
+                        <span>{v.v}</span>{v.addPrice > 0 && <span className="text-[10px] text-white/45 font-normal">+{money(v.addPrice).replace(".00", "")}</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
           {data.options.map((opt, oi) => opt.values.length === 1 && opt.values[0] === "Default Title" ? null : (
             <div key={opt.name} className="mb-6">
               <div className="text-sm mb-2.5"><span className="text-white/55">{opt.name}:</span> <span className="font-semibold">{sel[oi]}</span></div>
@@ -230,8 +376,8 @@ export function Product() {
               <span className="w-6 text-center text-sm" data-testid="text-qty">{qty}</span>
               <button onClick={() => setQty(Math.min(50, qty + 1))} className="w-11 h-full grid place-items-center" aria-label="Increase" data-testid="button-qty-plus"><Plus size={16} /></button>
             </div>
-            <button disabled={!variant?.available} onClick={() => variant && cart.add({ productId: data.id, variantId: variant.id, title: data.title, variantTitle: variant.options.filter((x) => x !== "Default Title").join(" / ") || "One size", image: data.image, price: variant.price, qty })} className={`${goldBtn} flex-1`} data-testid="button-add-to-cart">
-              {variant?.available ? "Add to bag" : "Sold out"}
+            <button disabled={!variant?.available} onClick={addToBag} className={`${goldBtn} flex-1`} data-testid="button-add-to-cart">
+              {!variant?.available ? "Sold out" : choices.some((c) => !attrs[c.name]) ? `Select ${choices.filter((c) => !attrs[c.name]).map((c) => c.name.toLowerCase()).join(" & ")}` : `Add to bag · ${money(unitPrice * qty)}`}
             </button>
           </div>
           <ul className="mt-7 space-y-2.5 text-sm text-white/70">
@@ -239,7 +385,7 @@ export function Product() {
             <li className="flex gap-2.5"><Lock size={17} className="text-[#E3B651] shrink-0" /> Secure, encrypted checkout</li>
             <li className="flex gap-2.5"><Package size={17} className="text-[#E3B651] shrink-0" /> Tracking emailed as soon as it ships</li>
           </ul>
-          {data.body && <div className="mt-8"><div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-3">DETAILS</div><p className="text-sm text-white/65 leading-relaxed whitespace-pre-line">{data.body.slice(0, 900)}</p></div>}
+          <ProductDetails d={data.details} fallback={data.body} />
         </div>
       </div>
       {data.related.length > 0 && (
@@ -270,21 +416,21 @@ export function CartDrawer() {
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {!cart.lines.length && <div className="text-center pt-16"><p className="text-white/60">Your bag is empty.</p><button onClick={() => { cart.setOpen(false); navigate("/shop"); }} className={`${goldBtn} mt-5`}>Start shopping</button></div>}
           {cart.lines.map((l) => (
-            <div key={l.variantId} className="flex gap-4" data-testid={`row-cart-${l.variantId}`}>
+            <div key={l.key} className="flex gap-4" data-testid={`row-cart-${l.variantId}`}>
               <div className="w-20 h-24 rounded-lg product-img shrink-0 overflow-hidden"><img src={img(l.image, 200)} alt="" className="w-full h-full object-contain p-1" /></div>
               <div className="flex-1 min-w-0">
                 <div className="text-sm leading-snug line-clamp-2">{l.title}</div>
                 <div className="text-xs text-white/50 mt-1">{l.variantTitle}</div>
                 <div className="flex items-center justify-between mt-2.5">
                   <div className="flex items-center h-8 rounded-full ring-1 ring-white/15">
-                    <button onClick={() => cart.setQty(l.variantId, l.qty - 1)} className="w-8 grid place-items-center" aria-label="Decrease"><Minus size={13} /></button>
+                    <button onClick={() => cart.setQty(l.key, l.qty - 1)} className="w-8 grid place-items-center" aria-label="Decrease"><Minus size={13} /></button>
                     <span className="w-5 text-center text-xs">{l.qty}</span>
-                    <button onClick={() => cart.setQty(l.variantId, l.qty + 1)} className="w-8 grid place-items-center" aria-label="Increase"><Plus size={13} /></button>
+                    <button onClick={() => cart.setQty(l.key, l.qty + 1)} className="w-8 grid place-items-center" aria-label="Increase"><Plus size={13} /></button>
                   </div>
                   <div className="text-sm font-semibold text-[#E3B651]">{money(l.price * l.qty)}</div>
                 </div>
               </div>
-              <button onClick={() => cart.setQty(l.variantId, 0)} className="self-start text-white/40 hover:text-white" aria-label="Remove" data-testid={`button-remove-${l.variantId}`}><X size={16} /></button>
+              <button onClick={() => cart.setQty(l.key, 0)} className="self-start text-white/40 hover:text-white" aria-label="Remove" data-testid={`button-remove-${l.variantId}`}><X size={16} /></button>
             </div>
           ))}
         </div>
@@ -308,7 +454,7 @@ export function Checkout() {
   const { data: cfg } = useQuery<Config>({ queryKey: ["/api/config"] });
   const [f, setF] = useState({ email: "", name: "", phone: "", address1: "", address2: "", city: "", state: "", zip: "" });
   const [err, setErr] = useState<Record<string, string>>({});
-  const items = cart.lines.map((l) => ({ productId: l.productId, variantId: l.variantId, qty: l.qty }));
+  const items = cart.lines.map((l) => ({ productId: l.productId, variantId: l.variantId, qty: l.qty, attrs: l.attrs }));
   const { data: quote } = useQuery<{ subtotal: number; shipping: number; total: number }>({
     queryKey: ["/api/quote", JSON.stringify(items)], enabled: items.length > 0,
     queryFn: async () => (await apiRequest("POST", "/api/quote", { items })).json(),
@@ -370,7 +516,7 @@ export function Checkout() {
           <div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-4">ORDER SUMMARY</div>
           <div className="space-y-4 max-h-72 overflow-y-auto pr-1">
             {cart.lines.map((l) => (
-              <div key={l.variantId} className="flex gap-3 text-sm">
+              <div key={l.key} className="flex gap-3 text-sm">
                 <div className="relative w-14 h-16 rounded-md product-img shrink-0"><img src={img(l.image, 160)} alt="" className="w-full h-full object-contain p-0.5" /><span className="absolute -top-2 -right-2 bg-[#5B1FA6] text-[10px] rounded-full w-5 h-5 grid place-items-center">{l.qty}</span></div>
                 <div className="flex-1 min-w-0"><div className="line-clamp-1">{l.title}</div><div className="text-xs text-white/50">{l.variantTitle}</div></div>
                 <div>{money(l.price * l.qty)}</div>
@@ -423,8 +569,8 @@ export function OrderStatus() {
       )}
       {data.tracking && <div className="mt-8 rounded-xl bg-white/5 ring-1 ring-white/10 p-4 text-sm"><span className="text-white/60">Tracking ({data.carrier}):</span> <b data-testid="text-tracking">{data.tracking}</b></div>}
       <div className="mt-8 rounded-2xl bg-[#0B0812] ring-1 ring-white/10 p-6">
-        {data.items.map((l: any) => (
-          <div key={l.variantId} className="flex gap-3 text-sm py-2.5">
+        {data.items.map((l: any, i: number) => (
+          <div key={i} className="flex gap-3 text-sm py-2.5">
             <div className="w-12 h-14 rounded-md product-img shrink-0"><img src={img(l.image, 140)} alt="" className="w-full h-full object-contain" /></div>
             <div className="flex-1"><div className="line-clamp-1">{l.title}</div><div className="text-xs text-white/50">{l.variantTitle} · Qty {l.qty}</div></div>
             <div>{money(l.price * l.qty)}</div>
