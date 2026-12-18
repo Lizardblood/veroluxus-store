@@ -3,7 +3,7 @@ import type { Server } from "node:http";
 import { z } from "zod";
 import { sqlite, getSetting, setSetting } from "./db";
 import { syncCatalog, startSyncSchedule, pricing, repriceAll } from "./catalog";
-import { priceCart, createOrder, getOrder, getOrderByNumber, updateOrder, onPaid, notify, parseOrder, STORE_NAME } from "./orders";
+import { priceCart, createOrder, getOrder, getOrderByNumber, updateOrder, onPaid, notify, sendEmail, parseOrder, STORE_NAME } from "./orders";
 
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "change-me";
 const STRIPE_KEY = process.env.STRIPE_SECRET_KEY || "";
@@ -190,6 +190,15 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       pricing: pricing(),
       integrations: { stripe: !!STRIPE_KEY, email: !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM), ownerEmail: !!process.env.OWNER_EMAIL },
     });
+  });
+
+  app.post("/api/admin/test-email", admin, async (_req, res) => {
+    const owner = process.env.OWNER_EMAIL?.trim();
+    const from = process.env.EMAIL_FROM?.trim() || "";
+    const status = { key: !!process.env.RESEND_API_KEY?.trim(), from: from.replace(/^.*<|>$/g, "").replace(/^(.).*@/, "$1***@"), owner: owner ? owner.replace(/^(.).*@/, "$1***@") : null };
+    if (!owner) return res.status(400).json({ ok: false, error: "OWNER_EMAIL missing", status });
+    const r = await sendEmail({ to: owner, subject: "Veroluxus order alerts are on", text: "This is a test from your store. New orders, customer confirmations and shipping updates will now send automatically.\n\nOwner dashboard: " + (process.env.SITE_URL || "") + "/#/admin" });
+    res.status(r.ok ? 200 : 502).json({ ...r, status });
   });
 
   app.post("/api/admin/sync", admin, async (_req, res) => {

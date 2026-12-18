@@ -155,13 +155,22 @@ export async function notify(kind: string, o: any) {
     subject = `${STORE_NAME}: order ${o.number} has shipped`;
     text = `Good news, your order is on the way.\n\nCarrier: ${o.carrier || "—"}\nTracking: ${o.tracking}\n\nOrder ${o.number}`;
   }
+  const r = await sendEmail({ to, subject, text });
+  addLog(o.id, r.ok ? `Email sent: ${kind}` : `Email failed: ${kind} (${r.error})`);
+}
+
+/** Send through Resend; returns a readable error instead of failing silently. */
+export async function sendEmail(m: { to: string; subject: string; text: string; html?: string; replyTo?: string }) {
+  const key = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.EMAIL_FROM?.trim();
+  if (!key || !from) return { ok: false, error: "RESEND_API_KEY or EMAIL_FROM missing" };
   try {
-    await fetch("https://api.resend.com/emails", {
+    const r = await fetch("https://api.resend.com/emails", {
       method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to, subject, text }),
+      body: JSON.stringify({ from, to: m.to, subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}), ...(m.replyTo ? { reply_to: m.replyTo } : {}) }),
     });
-    addLog(o.id, `Email sent: ${kind}`);
-  } catch (e: any) {
-    addLog(o.id, `Email failed: ${kind} (${e.message})`);
-  }
+    const body: any = await r.json().catch(() => ({}));
+    if (!r.ok) { console.error("[email] resend error", r.status, body?.message); return { ok: false, error: `${r.status} ${body?.message || body?.name || "error"}` }; }
+    return { ok: true, id: body.id };
+  } catch (e: any) { return { ok: false, error: e.message }; }
 }
