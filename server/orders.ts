@@ -144,7 +144,7 @@ export async function notify(kind: string, o: any) {
   const lines = o.items.map((l: any) => `${l.qty} × ${l.title} (${l.variantTitle}) ${money(l.price * l.qty)}`).join("\n");
   let to = o.email, subject = "", text = "";
   if (kind === "owner_new_order") {
-    to = process.env.OWNER_EMAIL || "";
+    to = cleanEmail(process.env.OWNER_EMAIL);
     if (!to) return;
     subject = `New order ${o.number} — ${money(o.total)}${o.issues.length ? " (needs review)" : ""}`;
     text = `${lines}\n\nShip to: ${o.name}, ${o.address1} ${o.address2}, ${o.city}, ${o.state} ${o.zip}\n\nPlace at RMF (prefilled cart): ${o.rmf_cart_url}\n\n${o.issues.join("\n")}`;
@@ -160,6 +160,10 @@ export async function notify(kind: string, o: any) {
 }
 
 /** Send through Resend; returns a readable error instead of failing silently. */
+export function cleanEmail(raw?: string | null) {
+  const m = (raw || "").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/);
+  return m ? m[0] : "";
+}
 export async function sendEmail(m: { to: string; subject: string; text: string; html?: string; replyTo?: string }) {
   const key = process.env.RESEND_API_KEY?.trim();
   const from = process.env.EMAIL_FROM?.trim();
@@ -167,7 +171,7 @@ export async function sendEmail(m: { to: string; subject: string; text: string; 
   try {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: m.to, subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}), ...(m.replyTo ? { reply_to: m.replyTo } : {}) }),
+      body: JSON.stringify({ from, to: cleanEmail(m.to) || m.to, subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}), ...(m.replyTo ? { reply_to: m.replyTo } : {}) }),
     });
     const body: any = await r.json().catch(() => ({}));
     if (!r.ok) { console.error("[email] resend error", r.status, body?.message); return { ok: false, error: `${r.status} ${body?.message || body?.name || "error"}` }; }
