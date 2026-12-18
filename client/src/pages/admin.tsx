@@ -69,6 +69,8 @@ export default function Admin() {
         {orders.map((o: any) => <OrderRow key={o.id} o={o} act={(b: any) => act.mutate({ id: o.id, ...b })} busy={act.isPending} />)}
       </div>
 
+      <SupportInbox adminKey={key} />
+
       <div className="grid md:grid-cols-2 gap-4 mt-12">
         <div className="rounded-2xl ring-1 ring-white/10 p-5">
           <div className="font-display text-sm tracking-[0.15em] text-[#E3B651]">CATALOG SYNC</div>
@@ -94,6 +96,44 @@ export default function Admin() {
             <span key={l} className="inline-flex items-center gap-2">{on ? <Check size={15} className="text-emerald-400" /> : <AlertTriangle size={15} className="text-amber-400" />}{l}: {on ? "on" : "not connected"}</span>
           ))}
         </div>
+      </div>
+    </div>
+  );
+}
+
+function SupportInbox({ adminKey }: { adminKey: string }) {
+  const [show, setShow] = useState<"open" | "closed">("open");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const { data, refetch } = useQuery<any>({ queryKey: ["tickets", adminKey], queryFn: () => adminFetch(adminKey, "GET", "/api/admin/tickets"), refetchInterval: 30000 });
+  const set = useMutation({ mutationFn: ({ id, status }: any) => adminFetch(adminKey, "POST", `/api/admin/tickets/${id}`, { status }), onSuccess: () => refetch() });
+  const list = (data?.tickets || []).filter((t: any) => t.status === show);
+  const openCount = (data?.tickets || []).filter((t: any) => t.status === "open").length;
+  return (
+    <div className="rounded-2xl ring-1 ring-white/10 p-5 mt-12" data-testid="section-support">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="font-display text-sm tracking-[0.15em] text-[#E3B651]">CUSTOMER SUPPORT {openCount > 0 && <span className="ml-2 gold-bg text-[11px] px-2 py-0.5 rounded-full font-sans tracking-normal">{openCount} open</span>}</div>
+        <div className="flex items-center gap-3 text-xs">
+          <span className="text-white/55">Chat assistant: {data?.ai ? <b className="text-emerald-400">AI on</b> : <b className="text-amber-300">built-in mode</b>}</span>
+          {(["open", "closed"] as const).map((v) => <button key={v} onClick={() => setShow(v)} className={`px-3 h-8 rounded-full ring-1 capitalize ${show === v ? "gold-bg ring-transparent font-semibold" : "ring-white/15 text-white/70"}`}>{v}</button>)}
+        </div>
+      </div>
+      <p className="text-xs text-white/45 mt-2">Requests the chat assistant handed to you. Each one is also emailed to you; reply to that email to answer the customer directly.</p>
+      <div className="mt-3 divide-y divide-white/[0.06]">
+        {!list.length && <div className="py-6 text-center text-sm text-white/45">{show === "open" ? "No open requests." : "Nothing closed yet."}</div>}
+        {list.map((t: any) => (
+          <div key={t.id} className="py-3 text-sm">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <b>{t.name || t.email}</b><span className="text-white/45 text-xs">{t.id} · {new Date(t.at).toLocaleString()}{t.order ? ` · ${t.order}` : ""}</span>
+              <div className="ml-auto flex gap-2">
+                <a href={`mailto:${t.email}?subject=${encodeURIComponent(`Re: your Veroluxus request ${t.id}`)}`} className="h-8 px-3 rounded-full gold-bg text-xs font-semibold inline-flex items-center">Reply</a>
+                <button onClick={() => set.mutate({ id: t.id, status: t.status === "open" ? "closed" : "open" })} className="h-8 px-3 rounded-full ring-1 ring-white/20 text-xs">{t.status === "open" ? "Mark resolved" : "Reopen"}</button>
+              </div>
+            </div>
+            <p className="text-white/75 mt-1.5 whitespace-pre-line">{t.message}</p>
+            <button onClick={() => setOpenId(openId === t.id ? null : t.id)} className="text-xs text-white/45 underline underline-offset-4 mt-1">{openId === t.id ? "Hide chat" : "View chat"}</button>
+            {openId === t.id && <pre className="mt-2 text-xs text-white/60 whitespace-pre-wrap bg-white/[0.03] rounded-lg p-3 max-h-64 overflow-y-auto font-sans">{t.transcript || "—"}</pre>}
+          </div>
+        ))}
       </div>
     </div>
   );

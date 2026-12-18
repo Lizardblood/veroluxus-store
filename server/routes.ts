@@ -3,6 +3,7 @@ import type { Server } from "node:http";
 import { z } from "zod";
 import { sqlite, getSetting, setSetting } from "./db";
 import { syncCatalog, startSyncSchedule, pricing, repriceAll } from "./catalog";
+import { chat, listTickets, setTicketStatus, aiEnabled } from "./support";
 import { priceCart, createOrder, getOrder, getOrderByNumber, updateOrder, onPaid, notify, sendEmail, cleanEmail, parseOrder, STORE_NAME } from "./orders";
 
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "change-me";
@@ -191,6 +192,18 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       integrations: { stripe: !!STRIPE_KEY, email: !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM), ownerEmail: !!process.env.OWNER_EMAIL },
     });
   });
+
+  // ---------- Customer support chat ----------
+  const hits = new Map<string, { n: number; t: number }>();
+  app.post("/api/support/chat", async (req, res) => {
+    const ip = String(req.headers["x-forwarded-for"] || req.ip || "").split(",")[0].trim();
+    const h = hits.get(ip); const now = Date.now();
+    if (h && now - h.t < 10 * 60_000) { if (++h.n > 60) return res.status(429).json({ text: "You're sending messages quickly — please wait a moment and try again.", mode: "basic" }); } else hits.set(ip, { n: 1, t: now });
+    try { res.json(await chat(Array.isArray(req.body?.messages) ? req.body.messages : [], req.body?.form)); }
+    catch (e: any) { console.error("[support]", e.message); res.json({ mode: "basic", text: "Sorry, something went wrong on our side. You can leave your details and our team will reply by email.", ask: "handoff" }); }
+  });
+  app.get("/api/admin/tickets", admin, (_req, res) => res.json({ tickets: listTickets(), ai: aiEnabled() }));
+  app.post("/api/admin/tickets/:id", admin, (req, res) => { setTicketStatus(String(req.params.id), req.body?.status === "open" ? "open" : "closed"); res.json({ ok: true }); });
 
   app.post("/api/admin/test-email", admin, async (_req, res) => {
     const rawOwner = process.env.OWNER_EMAIL || "";

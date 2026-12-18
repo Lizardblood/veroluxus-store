@@ -10,6 +10,7 @@ import { CartProvider } from "@/lib/store";
 import { Header, Footer } from "@/components/brand";
 import { Home, Shop, Product, CartDrawer, Checkout, OrderStatus, Track, Policies } from "@/pages/shop";
 import Admin from "@/pages/admin";
+import { SupportChat } from "@/components/support-chat";
 
 function AppRouter() {
   const [loc] = useLocation();
@@ -41,6 +42,7 @@ export default function App() {
               <Footer />
             </div>
             <CartDrawer />
+            <SupportChat />
           </Router>
           <Toaster />
         </CartProvider>
