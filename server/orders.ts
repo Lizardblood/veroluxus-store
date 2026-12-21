@@ -1,6 +1,6 @@
 import { sqlite } from "./db";
 import { persistOrder } from "./persist";
-import { RMF, DROPSHIP_VARIANT, EXTRA_SERVICE_VARIANT, liveVariant, pricing } from "./catalog";
+import { RMF, DROPSHIP_VARIANT, EXTRA_SERVICE_VARIANT, liveVariant, pricing, logoCostFor, logoPlacements } from "./catalog";
 
 export const STORE_NAME = process.env.STORE_NAME || "Veroluxus Scrubs";
 
@@ -55,7 +55,7 @@ export function priceCart(items: { productId: number; variantId: number; qty: nu
     }
     const vt = v.options.filter((x: string) => x !== "Default Title").join(" / ");
     const variantTitle = choices.length ? choices.map((c) => attrs[c.name]).join(" / ") : vt || "One size";
-    lines.push({ productId: p.id, handle: p.handle, variantId: v.id, title: p.title, variantTitle, attrs, addons, manualUpcharge, image: JSON.parse(p.images)[0], qty, price: round(v.price + addPrice), cost: round(v.cost + addCost), baseCost: v.cost });
+    lines.push({ productId: p.id, handle: p.handle, variantId: v.id, title: p.title, variantTitle, attrs, addons, manualUpcharge, image: JSON.parse(p.images)[0], qty, price: round(v.price + addPrice), cost: round(v.cost + addCost + logoCostFor(p.category)), baseCost: v.cost, logo: logoPlacements(p.category) });
   }
   const subtotal = round(lines.reduce((s, l) => s + l.price * l.qty, 0));
   const pr = pricing();
@@ -92,7 +92,7 @@ export function buildRmfCartUrl(o: any) {
     note: `Process order with Blank Labels, Drop Ship Order. Neutral label (no RMF branding). Ship to customer below. Ref ${o.number}` +
       (o.items.some((l: any) => l.attrs && Object.keys(l.attrs).length)
         ? `\nItems: ` + o.items.map((l: any) => `${l.qty}x ${l.title}` + (l.attrs && Object.keys(l.attrs).length ? ` (${Object.entries(l.attrs).map(([k, v]) => `${k}: ${v}`).join(", ")})` : "")).join("; ")
-        : ""),
+        : "") + (o.items.some((l: any) => l.logo?.length) ? `\nLogo embroidery (Veroluxus files on record): ` + o.items.filter((l: any) => l.logo?.length).map((l: any) => `${l.qty}x ${l.title}: ${l.logo.join(" + ")}`).join("; ") : ""),
     "checkout[shipping_address][first_name]": first || o.name,
     "checkout[shipping_address][last_name]": rest.join(" ") || ".",
     "checkout[shipping_address][address1]": o.address1,
@@ -136,7 +136,7 @@ export async function onPaid(id: number, sendEmails = true) {
   return o;
 }
 
-export const POLICY_VERSION = "2026-12-18";
+export const POLICY_VERSION = "2026-12-21";
 /** Where customer replies go (orders@ cannot receive mail): SUPPORT_EMAIL, else the first OWNER_EMAIL address. */
 export const supportReplyTo = () => cleanEmails(process.env.SUPPORT_EMAIL)[0] || cleanEmails(process.env.OWNER_EMAIL)[0] || undefined;
 
@@ -148,7 +148,7 @@ export async function emailRmfDropship(o: any) {
   const ship = [o.name, o.address1, o.address2, `${o.city}, ${o.state} ${o.zip}`, "United States", o.phone ? `Phone: ${o.phone}` : ""].filter(Boolean).join("\n");
   const items = o.items.map((l: any) => {
     const a = [l.variantTitle, ...(l.attrs ? Object.entries(l.attrs).map(([k, v]) => `${k}: ${v}`) : [])].filter(Boolean).join(", ");
-    return `- ${l.qty} x ${l.title} (${a})${l.sku ? ` SKU ${l.sku}` : ""}`;
+    return `- ${l.qty} x ${l.title} (${a})${l.sku ? ` SKU ${l.sku}` : ""}${l.logo?.length ? `\n    Embroidery: ${l.logo.join(" + ")}` : ""}`;
   }).join("\n");
   const subject = `Drop Ship Order #${o.rmf_order} - Process with Blank Labels (Neutral Label)`;
   const text = `Hello RMF Scrubs team,
@@ -158,7 +158,7 @@ We have placed order #${o.rmf_order} on rmfscrubs.com. This is a DROP SHIP order
 Please process order with Blank Labels, Drop Ship Order:
 - Ship directly to our customer at the address below, on our behalf.
 - Neutral label only: no RMF branding, invoice, pricing or promotional material in the package.
-- The $2 drop-ship fee and neutral-label fee were added at checkout.
+- The $2 drop-ship fee and neutral-label fee were added at checkout.${o.items.some((l: any) => l.logo?.length) ? "\n- Please add our Veroluxus logo embroidery at the positions listed under each item (logo files on record with you)." : ""}
 
 RMF order number: #${o.rmf_order}
 Our reference: ${o.number}
@@ -190,7 +190,8 @@ export async function notify(kind: string, o: any) {
     to = cleanEmail(process.env.OWNER_EMAIL);
     if (!to) return;
     subject = `New order ${o.number} — ${money(o.total)}${o.issues.length ? " (needs review)" : ""}`;
-    text = `${lines}\n\nShip to: ${o.name}, ${o.address1} ${o.address2}, ${o.city}, ${o.state} ${o.zip}\n\nPlace at RMF (prefilled cart): ${o.rmf_cart_url}\n\n${o.issues.join("\n")}`;
+    const logoNote = o.items.some((l: any) => l.logo?.length) ? `\n\nAt RMF, add Custom Logo Embroidery on each item:\n${o.items.filter((l: any) => l.logo?.length).map((l: any) => `- ${l.title}: ${l.logo.join(" + ")}`).join("\n")}` : "";
+    text = `${lines}${logoNote}\n\nShip to: ${o.name}, ${o.address1} ${o.address2}, ${o.city}, ${o.state} ${o.zip}\n\nPlace at RMF (prefilled cart): ${o.rmf_cart_url}\n\n${o.issues.join("\n")}`;
   } else if (kind === "customer_confirmation") {
     subject = `${STORE_NAME}: order ${o.number} confirmed`;
     text = `Hi ${o.name.split(" ")[0]},\n\nThanks for your order. We're preparing it now and will email tracking once it ships (usually 3–7 business days).\n\n${lines}\nTotal ${money(o.total)}\n\nTrack anytime with order number ${o.number} and this email at ${SITE}/#/track\n\nQuestions? Reply to this email or chat with us on our site. Unworn items can be returned within 14 days of delivery: ${SITE}/#/returns`;

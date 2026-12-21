@@ -12,10 +12,16 @@ import { Header, Footer } from "@/components/brand";
 import { Home, Shop, Product, CartDrawer, Checkout, OrderStatus, Track, Policies } from "@/pages/shop";
 import Admin from "@/pages/admin";
 import { SupportChat } from "@/components/support-chat";
+import { useQuery } from "@tanstack/react-query";
+import { initPixel, pageView } from "@/lib/pixel";
+import { useRef } from "react";
 
 function AppRouter() {
   const [loc] = useLocation();
-  useEffect(() => { window.scrollTo({ top: 0 }); }, [loc]);
+  const { data: cfg } = useQuery<any>({ queryKey: ["/api/config"] });
+  const first = useRef(true);
+  useEffect(() => { initPixel(cfg?.metaPixelId); }, [cfg?.metaPixelId]);
+  useEffect(() => { window.scrollTo({ top: 0 }); if (first.current) first.current = false; else if (!loc.startsWith("/admin")) pageView(); }, [loc]);
   return (
     <Switch>
       <Route path="/" component={Home} />

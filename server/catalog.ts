@@ -11,12 +11,26 @@ export function pricing() {
     minMargin: Number(getSetting("min_margin", "14")),
     shippingFee: Number(getSetting("shipping_fee", "5.95")),
     freeShipOver: Number(getSetting("free_ship_over", "75")),
+    logoCost: Number(getSetting("logo_cost", "3.39")),
   };
 }
 
-export function retailPrice(cost: number) {
+/** Stitched Veroluxus logo placements (RMF Embroidery, ~$3.39 per position):
+ *  chest = left-chest logo on tops/jackets/coats/dresses/aprons; pants = monogram at wearer's left front thigh. Sets get both. */
+const CHEST = new Set(["Tops", "Jackets", "Lab Coats", "Dresses", "Aprons & Chef", "Scrub Sets"]);
+const PANTS = new Set(["Pants", "Scrub Sets"]);
+export function logoPlacements(category?: string | null) {
+  const out: string[] = [];
+  if (category && CHEST.has(category)) out.push("Left Chest (Veroluxus left-chest logo)");
+  if (category && PANTS.has(category)) out.push("Pants, Wearer Left front thigh (Veroluxus monogram)");
+  return out;
+}
+export const logoCostFor = (category?: string | null) => Math.round(logoPlacements(category).length * pricing().logoCost * 100) / 100;
+
+/** Retail price: garment marked up as usual, plus the embroidery at 2x RMF's cost. Folded in silently, not itemized. */
+export function retailPrice(cost: number, category?: string | null) {
   const p = pricing();
-  const raw = Math.max(cost * p.multiplier, cost + p.minMargin);
+  const raw = Math.max(cost * p.multiplier, cost + p.minMargin) + 2 * logoCostFor(category);
   return Math.ceil(raw) - 0.01; // ends in .99
 }
 
@@ -134,10 +148,12 @@ function ingest(products: any[], best: any[], fresh: any[], source: string, gpo:
       if (!p.images?.length) continue;
       const sharp = p.images.filter((i: any) => (i.width || 0) >= 500);
       const imgs = (sharp.length ? sharp : p.images).slice(0, 8).map((i: any) => i.src);
+      const title = clean(p.title);
+      const cls = classify(p.product_type, title);
       const variants = p.variants.map((v: any) => {
         const cost = Number(v.price);
         return {
-          id: v.id, sku: v.sku, available: !!v.available, cost, price: retailPrice(cost),
+          id: v.id, sku: v.sku, available: !!v.available, cost, price: retailPrice(cost, cls.category),
           options: [v.option1, v.option2, v.option3].filter((x) => x != null).map(cleanOpt),
           rawTitle: v.title,
         };
@@ -146,8 +162,6 @@ function ingest(products: any[], best: any[], fresh: any[], source: string, gpo:
       const avail = variants.filter((v: any) => v.available);
       const pool = avail.length ? avail : variants;
       const minCost = Math.min(...pool.map((v: any) => v.cost));
-      const title = clean(p.title);
-      const cls = classify(p.product_type, title);
       const isDefault = p.options.length === 1 && p.options[0].values.length === 1 && /default title/i.test(p.options[0].values[0]);
       const choices = isDefault ? buildChoices(p.id, gpo, addons, surcharge) : [];
       // Apparel must offer a size; skip anything RMF hasn't configured sizes for.
@@ -161,28 +175,53 @@ function ingest(products: any[], best: any[], fresh: any[], source: string, gpo:
         options: JSON.stringify(p.options.map((o: any) => ({ name: o.name.replace(/select/i, "").trim() || o.name, values: o.values.map(cleanOpt) }))),
         variants: JSON.stringify(variants),
         images: JSON.stringify(imgs), img_ok: sharp.length ? 1 : 0,
-        min_price: retailPrice(minCost), min_cost: minCost, available: avail.length ? 1 : 0,
+        min_price: retailPrice(minCost, cls.category), min_cost: minCost, available: avail.length ? 1 : 0,
         rmf_rank: rank.get(p.id) ?? null, is_new: freshIds.has(p.id) ? 1 : 0,
         rmf_created: p.created_at, synced_at: now,
       });
-      seen.push(p.id);
     }
-    tx(rows);
+    // One listing per style: RMF lists some items twice (clearance copies, "-copy" handles, same title/photo).
+    const kept = dedupe(rows);
+    for (const r of kept) seen.push(r.id);
+    tx(kept);
     // Anything RMF removed is marked unavailable (kept for order history)
     if (seen.length > 100) sqlite.prepare(`UPDATE products SET available=0 WHERE synced_at <> ?`).run(now);
-    const result = { at: now, count: rows.length, bestSellers: best.length, ms: Date.now() - started, source };
+    const result = { at: now, count: kept.length, duplicatesRemoved: rows.length - kept.length, bestSellers: best.length, ms: Date.now() - started, source };
     setSetting("last_sync", JSON.stringify(result));
     return result;
   }
 }
 
+const titleKey = (t: string) => t.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const imageKey = (src?: string) => (src || "").split("?")[0].split("/").pop()!.replace(/_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?=\.)/i, "").toLowerCase();
+/** Keep the best listing in each duplicate group: in stock, regular (non-clearance/copy), best seller, most photos, most options. */
+function dedupe(rows: any[]) {
+  const score = (r: any) => (r.available ? 1000 : 0) + (/^only-for-usa|clearance|-copy(-\d+)?$/.test(r.handle) ? 0 : 400)
+    + (r.rmf_rank != null ? 200 - Math.min(r.rmf_rank, 199) : 0) + JSON.parse(r.images).length * 5 + JSON.parse(r.choices).length + (r.img_ok ? 3 : 0);
+  const parent = new Map<number, number>();
+  const find = (x: number): number => (parent.get(x) === x ? x : find(parent.get(x)!));
+  rows.forEach((r) => parent.set(r.id, r.id));
+  const union = (a: number, b: number) => { const ra = find(a), rb = find(b); if (ra !== rb) parent.set(rb, ra); };
+  for (const keyOf of [(r: any) => r.category + "|" + titleKey(r.title), (r: any) => { const k = imageKey(JSON.parse(r.images)[0]); return k ? `${r.category}|${k}|${r.min_cost.toFixed(2)}` : "|"; }]) {
+    const first = new Map<string, number>();
+    for (const r of rows) { const k = keyOf(r); if (k.endsWith("|")) continue; first.has(k) ? union(first.get(k)!, r.id) : first.set(k, r.id); }
+  }
+  const groups = new Map<number, any[]>();
+  for (const r of rows) { const g = find(r.id); groups.set(g, [...(groups.get(g) || []), r]); }
+  return Array.from(groups.values()).map((g) => {
+    const best = g.reduce((a, b) => (score(b) > score(a) ? b : a));
+    const ranks = g.map((r) => r.rmf_rank).filter((x) => x != null);
+    return { ...best, rmf_rank: ranks.length ? Math.min(...ranks) : null, is_new: g.some((r) => r.is_new) ? 1 : 0 };
+  });
+}
+
 // Reprice all products after a pricing change without refetching
 export function repriceAll() {
-  const rows = sqlite.prepare("SELECT id, variants FROM products").all() as any[];
+  const rows = sqlite.prepare("SELECT id, variants, category FROM products").all() as any[];
   const upd = sqlite.prepare("UPDATE products SET variants=?, min_price=? WHERE id=?");
   sqlite.transaction(() => {
     for (const r of rows) {
-      const vs = JSON.parse(r.variants).map((v: any) => ({ ...v, price: retailPrice(v.cost) }));
+      const vs = JSON.parse(r.variants).map((v: any) => ({ ...v, price: retailPrice(v.cost, r.category) }));
       const pool = vs.filter((v: any) => v.available).length ? vs.filter((v: any) => v.available) : vs;
       upd.run(JSON.stringify(vs), Math.min(...pool.map((v: any) => v.price)), r.id);
     }

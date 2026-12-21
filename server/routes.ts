@@ -4,6 +4,7 @@ import { z } from "zod";
 import { sqlite, getSetting, setSetting } from "./db";
 import { syncCatalog, startSyncSchedule, pricing, repriceAll } from "./catalog";
 import { chat, listTickets, setTicketStatus, aiEnabled } from "./support";
+import { pixelId, capiReady, capiPurchase } from "./meta";
 import { priceCart, createOrder, getOrder, getOrderByNumber, updateOrder, onPaid, notify, sendEmail, cleanEmail, parseOrder, STORE_NAME, addLog, emailRmfDropship, POLICY_VERSION } from "./orders";
 
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "change-me";
@@ -42,7 +43,18 @@ const checkoutSchema = z.object({
   state: z.string().length(2), zip: z.string().regex(/^\d{5}(-\d{4})?$/),
   items: z.array(z.object({ productId: z.number(), variantId: z.number(), qty: z.number(), attrs: z.record(z.string(), z.string()).optional() })).min(1),
   acceptTerms: z.literal(true),
+  fbp: z.string().max(200).optional(), fbc: z.string().max(300).optional(), adsOptOut: z.boolean().optional(),
 });
+
+/** After payment: server-side Purchase to Meta (deduped with the browser pixel by order number). */
+async function paidWithCapi(orderId: number, s: any) {
+  const o = await onPaid(orderId);
+  const m = s?.metadata || {};
+  if (m.ads_optout === "1") { addLog(o.id, "Customer opted out of targeted ads: Purchase not sent to Meta"); return o; }
+  const r = await capiPurchase(o, { ip: m.ip, ua: m.ua, fbp: m.fbp, fbc: m.fbc });
+  if (!r.skipped) addLog(o.id, r.ok ? "Meta Conversions API: Purchase sent" : `Meta Conversions API failed: ${r.error}`);
+  return o;
+}
 
 async function stripe(path: string, params?: Record<string, string>) {
   const r = await fetch(`https://api.stripe.com/v1/${path}`, {
@@ -61,7 +73,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.get("/api/health", (_q, r) => r.json({ ok: true }));
   app.get("/api/config", (_req, res) => {
     const p = pricing();
-    res.json({ storeName: STORE_NAME, livepayments: !!STRIPE_KEY, freeShipOver: p.freeShipOver, shippingFee: p.shippingFee });
+    res.json({ storeName: STORE_NAME, livepayments: !!STRIPE_KEY, freeShipOver: p.freeShipOver, shippingFee: p.shippingFee, metaPixelId: pixelId() || null });
   });
 
   app.get("/api/home", (_req, res) => {
@@ -118,6 +130,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         mode: "payment", customer_email: order.email, client_reference_id: String(order.id),
         success_url: `${base}/#/order/${order.number}?email=${encodeURIComponent(order.email)}&paid=1`,
         cancel_url: `${base}/#/checkout`, "metadata[order_id]": String(order.id),
+        "metadata[ip]": String(req.headers["x-forwarded-for"] || req.ip || "").split(",")[0].trim().slice(0, 100),
+        "metadata[ua]": String(req.headers["user-agent"] || "").slice(0, 450),
+        ...(parsed.data.adsOptOut || req.headers["sec-gpc"] === "1" ? { "metadata[ads_optout]": "1" } : {}),
+        ...(parsed.data.fbp ? { "metadata[fbp]": parsed.data.fbp } : {}), ...(parsed.data.fbc ? { "metadata[fbc]": parsed.data.fbc } : {}),
       };
       priced.lines.forEach((l, i) => {
         params[`line_items[${i}][quantity]`] = String(l.qty);
@@ -157,7 +173,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       if (req.body?.type !== "checkout.session.completed" || !sessionId) return res.json({ ok: true });
       const s = await stripe(`checkout/sessions/${sessionId}`);
       const o = getOrder(Number(s.client_reference_id));
-      if (s.payment_status === "paid" && o && o.status === "pending_payment") await onPaid(o.id);
+      if (s.payment_status === "paid" && o && o.status === "pending_payment") await paidWithCapi(o.id, s);
       res.json({ ok: true });
     } catch (e: any) { res.status(400).json({ message: e.message }); }
   });
@@ -168,9 +184,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (!o || o.email.toLowerCase() !== String(req.query.email || "").toLowerCase()) return res.status(404).json({ message: "We couldn't find that order. Check the number and email." });
     // Fallback if a webhook is missed: confirm the Stripe session directly
     if (o.status === "pending_payment" && o.stripe_session && STRIPE_KEY) {
-      try { const s = await stripe(`checkout/sessions/${o.stripe_session}`); if (s.payment_status === "paid") o = await onPaid(o.id); } catch {}
+      try { const s = await stripe(`checkout/sessions/${o.stripe_session}`); if (s.payment_status === "paid") o = await paidWithCapi(o.id, s); } catch {}
     }
-    res.json({ number: o.number, status: o.status, items: o.items.map(({ cost, handle, ...l }: any) => l), subtotal: o.subtotal, shipping: o.shipping, total: o.total, tracking: o.tracking, carrier: o.carrier, created_at: o.created_at, name: o.name, city: o.city, state: o.state, mode: o.payment_mode, id: o.id });
+    res.json({ number: o.number, status: o.status, items: o.items.map(({ cost, handle, baseCost, logo, addons, manualUpcharge, ...l }: any) => l), subtotal: o.subtotal, shipping: o.shipping, total: o.total, tracking: o.tracking, carrier: o.carrier, created_at: o.created_at, name: o.name, city: o.city, state: o.state, mode: o.payment_mode, id: o.id });
   });
 
   // ---------- Owner admin ----------
@@ -191,7 +207,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       lastSync: JSON.parse(getSetting("last_sync", "null")),
       lastSyncError: JSON.parse(getSetting("last_sync_error", "null")),
       pricing: pricing(),
-      integrations: { stripe: !!STRIPE_KEY, email: !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM), ownerEmail: !!process.env.OWNER_EMAIL },
+      marketing: { metaPixelId: pixelId(), fromEnv: !!process.env.META_PIXEL_ID, capi: capiReady() },
+      integrations: { meta: !!pixelId(), stripe: !!STRIPE_KEY, email: !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM), ownerEmail: !!process.env.OWNER_EMAIL },
     });
   });
 
@@ -221,9 +238,17 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     try { res.json(await syncCatalog()); } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
+  app.post("/api/admin/marketing", admin, (req, res) => {
+    const id = String(req.body?.metaPixelId || "").trim();
+    if (id && !/^\d{8,20}$/.test(id)) return res.status(400).json({ message: "A Meta Pixel ID is 15–16 digits (Events Manager > Data sources)." });
+    setSetting("meta_pixel_id", id);
+    res.json({ metaPixelId: pixelId(), capi: capiReady() });
+  });
+
   app.post("/api/admin/pricing", admin, (req, res) => {
-    const s = z.object({ multiplier: z.number().min(1.1).max(6), minMargin: z.number().min(0).max(100), shippingFee: z.number().min(0).max(30), freeShipOver: z.number().min(0).max(500) }).safeParse(req.body);
+    const s = z.object({ multiplier: z.number().min(1.1).max(6), minMargin: z.number().min(0).max(100), shippingFee: z.number().min(0).max(30), freeShipOver: z.number().min(0).max(500), logoCost: z.number().min(0).max(30).optional() }).safeParse(req.body);
     if (!s.success) return res.status(400).json({ message: "Invalid pricing" });
+    if (s.data.logoCost != null) setSetting("logo_cost", String(s.data.logoCost));
     setSetting("markup_multiplier", String(s.data.multiplier)); setSetting("min_margin", String(s.data.minMargin));
     setSetting("shipping_fee", String(s.data.shippingFee)); setSetting("free_ship_over", String(s.data.freeShipOver));
     repriceAll();

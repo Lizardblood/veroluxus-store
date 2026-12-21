@@ -136,7 +136,7 @@ export function Footer() {
       <div className="gold-line" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 text-xs text-white/40 flex flex-wrap justify-between gap-2">
         <span>© {new Date().getFullYear()} Veroluxus Scrubs. All rights reserved.</span>
-        <span className="flex gap-4"><Link href="/terms" className="hover:text-white/70" data-testid="link-terms">Terms of Use</Link><Link href="/privacy" className="hover:text-white/70" data-testid="link-privacy">Privacy</Link><Link href="/returns" className="hover:text-white/70">Returns</Link></span>
+        <span className="flex gap-4"><Link href="/terms" className="hover:text-white/70" data-testid="link-terms">Terms of Use</Link><Link href="/privacy" className="hover:text-white/70" data-testid="link-privacy">Privacy</Link><Link href="/privacy" className="hover:text-white/70" data-testid="link-privacy-choices">Your Privacy Choices</Link><Link href="/returns" className="hover:text-white/70">Returns</Link></span>
         <Link href="/admin" className="hover:text-white/70" data-testid="link-admin">Owner</Link>
       </div>
     </footer>

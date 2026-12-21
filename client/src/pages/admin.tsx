@@ -82,17 +82,18 @@ export default function Admin() {
         <div className="rounded-2xl ring-1 ring-white/10 p-5">
           <div className="font-display text-sm tracking-[0.15em] text-[#E3B651]">PRICING RULES</div>
           <div className="grid grid-cols-2 gap-3 mt-3">
-            {[["multiplier", "Markup × RMF cost"], ["minMargin", "Min. markup $"], ["shippingFee", "Customer shipping $"], ["freeShipOver", "Free shipping over $"]].map(([k, l]) => (
+            {[["multiplier", "Markup × RMF cost"], ["minMargin", "Min. markup $"], ["shippingFee", "Customer shipping $"], ["freeShipOver", "Free shipping over $"], ["logoCost", "RMF logo cost per placement $"]].map(([k, l]) => (
               <label key={k} className="text-xs text-white/55">{l}<input type="number" step="0.01" value={p[k]} onChange={(e) => setPr({ ...p, [k]: Number(e.target.value) })} className="mt-1 w-full h-10 rounded-lg bg-white/5 ring-1 ring-white/10 px-3 text-sm text-white outline-none" data-testid={`input-${k}`} /></label>
             ))}
           </div>
           <button onClick={() => savePricing.mutate()} disabled={!pr} className="mt-4 h-10 px-5 rounded-full gold-bg text-sm font-semibold disabled:opacity-40" data-testid="button-save-pricing">Apply to all products</button>
         </div>
       </div>
+      <MetaPixel adminKey={key} m={data.marketing} onSaved={refetch} />
       <div className="rounded-2xl ring-1 ring-white/10 p-5 mt-4 text-sm">
         <div className="font-display text-sm tracking-[0.15em] text-[#E3B651]">CONNECTIONS</div>
         <div className="flex flex-wrap gap-x-8 gap-y-2 mt-3">
-          {[["Stripe payments", data.integrations.stripe], ["Customer emails", data.integrations.email], ["New-order alerts to you", data.integrations.ownerEmail]].map(([l, on]: any) => (
+          {[["Meta Pixel", data.integrations.meta], ["Stripe payments", data.integrations.stripe], ["Customer emails", data.integrations.email], ["New-order alerts to you", data.integrations.ownerEmail]].map(([l, on]: any) => (
             <span key={l} className="inline-flex items-center gap-2">{on ? <Check size={15} className="text-emerald-400" /> : <AlertTriangle size={15} className="text-amber-400" />}{l}: {on ? "on" : "not connected"}</span>
           ))}
         </div>
@@ -190,6 +191,27 @@ function OrderRow({ o, act, busy }: any) {
       )}
       {o.status === "shipped" && <div className="mt-4 text-sm text-white/60">{o.carrier} {o.tracking} <button onClick={() => act({ action: "delivered" })} className="ml-4 text-xs underline">Mark delivered</button></div>}
       <details className="mt-3 text-xs text-white/40"><summary className="cursor-pointer">Activity</summary>{o.log.map((l: any, i: number) => <div key={i}>{new Date(l.at).toLocaleString()} — {l.msg}</div>)}</details>
+    </div>
+  );
+}
+
+function MetaPixel({ adminKey, m, onSaved }: { adminKey: string; m: { metaPixelId: string; fromEnv: boolean; capi: boolean }; onSaved: () => void }) {
+  const { toast } = useToast();
+  const [id, setId] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: () => adminFetch(adminKey, "POST", "/api/admin/marketing", { metaPixelId: id ?? m.metaPixelId }),
+    onSuccess: () => { toast({ title: "Meta Pixel saved. It goes live on the site immediately." }); setId(null); onSaved(); },
+    onError: (e: any) => toast({ title: "Couldn't save", description: String(e.message).replace(/^\d+:\s*/, ""), variant: "destructive" }),
+  });
+  return (
+    <div className="rounded-2xl ring-1 ring-white/10 p-5 mt-4 text-sm">
+      <div className="font-display text-sm tracking-[0.15em] text-[#E3B651]">META PIXEL</div>
+      <p className="text-white/60 mt-2">Tracks PageView, ViewContent, AddToCart, InitiateCheckout and Purchase (with order ID) for Facebook and Instagram ads. Conversions API (server-side Purchase): {m.capi ? <span className="text-emerald-400">on</span> : <span className="text-amber-400">add META_CAPI_TOKEN on Render to turn on</span>}.</p>
+      <div className="flex flex-wrap gap-3 mt-3">
+        <input value={id ?? m.metaPixelId} onChange={(e) => setId(e.target.value.replace(/\D/g, ""))} disabled={m.fromEnv} inputMode="numeric" placeholder="Pixel ID, e.g. 1234567890123456" className="flex-1 min-w-[220px] h-10 rounded-lg bg-white/5 ring-1 ring-white/10 px-3 text-white outline-none disabled:opacity-50" data-testid="input-meta-pixel" />
+        <button onClick={() => save.mutate()} disabled={id === null || save.isPending || m.fromEnv} className="h-10 px-5 rounded-full gold-bg font-semibold disabled:opacity-40" data-testid="button-save-pixel">Save</button>
+      </div>
+      {m.fromEnv && <p className="text-xs text-white/45 mt-2">Set by META_PIXEL_ID on Render.</p>}
     </div>
   );
 }

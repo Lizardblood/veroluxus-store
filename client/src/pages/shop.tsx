@@ -1,6 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link, useLocation, useSearch, useParams } from "wouter";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { track, fbIds, adsOptedOut } from "@/lib/pixel";
 import { createPortal } from "react-dom";
 import { ArrowRight, Sparkles, Minus, Plus, X, Check, Lock, Package, Truck, CircleCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
@@ -299,7 +300,8 @@ export function Product() {
   const [missing, setMissing] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
   useEffect(() => {
-    if (data) { const first = data.variants.find((v) => v.available) || data.variants[0]; setSel(first.options); setAttrs({}); setMissing([]); setQty(1); window.scrollTo({ top: 0 }); }
+    if (data) { const first = data.variants.find((v) => v.available) || data.variants[0]; setSel(first.options); setAttrs({}); setMissing([]); setQty(1); window.scrollTo({ top: 0 });
+      track("ViewContent", { content_ids: [String(data.id)], content_type: "product", content_name: data.title, content_category: data.category, value: data.price, currency: "USD" }); }
   }, [data?.id]);
   const variant = useMemo(() => data?.variants.find((v) => v.options.every((o, i) => o === sel[i])), [data, sel]);
   if (isLoading || !data) return <div className={`${wrap} pt-10 grid md:grid-cols-2 gap-10`}><div className="aspect-[4/5] rounded-2xl bg-white/5 animate-pulse" /><div className="space-y-4"><div className="h-8 bg-white/5 rounded w-3/4 animate-pulse" /><div className="h-6 bg-white/5 rounded w-1/4 animate-pulse" /></div></div>;
@@ -312,6 +314,7 @@ export function Product() {
     const miss = choices.filter((c) => !attrs[c.name]).map((c) => c.name);
     if (miss.length) { setMissing(miss); toast({ title: `Please select a ${miss.join(" and ").toLowerCase()}` }); document.getElementById(`choice-${miss[0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     const vt = choices.length ? choices.map((c) => attrs[c.name]).join(" / ") : variant.options.filter((x) => x !== "Default Title").join(" / ") || "One size";
+    track("AddToCart", { content_ids: [String(data.id)], content_type: "product", content_name: data.title, num_items: qty, value: Math.round(unitPrice * qty * 100) / 100, currency: "USD" });
     cart.add({ key: `${variant.id}|${choices.map((c) => attrs[c.name]).join("|")}`, productId: data.id, variantId: variant.id, attrs: choices.length ? { ...attrs } : undefined, title: data.title, variantTitle: vt, image: data.image, price: Math.round(unitPrice * 100) / 100, qty });
   };
   return (
@@ -471,7 +474,10 @@ export function Checkout() {
   });
   const pay = useMutation({
     mutationFn: async () => {
-      const r = await (await apiRequest("POST", "/api/checkout", { ...f, state: f.state.toUpperCase(), items, acceptTerms: agree })).json();
+      const noAds = adsOptedOut();
+      const ids = noAds ? {} as { fbp?: string; fbc?: string } : fbIds();
+      const r = await (await apiRequest("POST", "/api/checkout", { ...f, state: f.state.toUpperCase(), items, acceptTerms: agree, ...(noAds ? { adsOptOut: true } : {}), ...(ids.fbp ? { fbp: ids.fbp } : {}), ...(ids.fbc ? { fbc: ids.fbc } : {}) })).json();
+      track("InitiateCheckout", { content_ids: Array.from(new Set(cart.lines.map((l) => String(l.productId)))), content_type: "product", num_items: cart.count, value: quote?.subtotal ?? cart.subtotal, currency: "USD" });
       if (r.mode === "stripe") { window.top!.location.href = r.url; return r; }
       await apiRequest("POST", `/api/orders/${r.orderId}/test-pay`);
       return r;
@@ -562,6 +568,17 @@ export function OrderStatus() {
     queryKey: ["/api/track", number, email],
     queryFn: async () => (await apiRequest("GET", `/api/track/${number}?email=${encodeURIComponent(email)}`)).json(),
   });
+  // Read from the raw hash: the router's search string doesn't always include every param.
+  const justPaid = new URLSearchParams(window.location.hash.split("?")[1] || "").get("paid") === "1";
+  useEffect(() => {
+    if (!data || !justPaid || data.status === "pending_payment" || data.status === "cancelled") return;
+    const k = "vx_px_" + data.number;
+    try { if (localStorage.getItem(k)) return; localStorage.setItem(k, "1"); } catch {}
+    track("Purchase", {
+      content_ids: Array.from(new Set(data.items.map((l: any) => String(l.productId)))), content_type: "product",
+      num_items: data.items.reduce((s: number, l: any) => s + l.qty, 0), value: data.subtotal, currency: "USD", order_id: data.number,
+    }, data.number);
+  }, [data?.number, data?.status]);
   if (isLoading) return <div className={`${wrap} py-24 text-center text-white/50`}>Loading your order…</div>;
   if (error || !data) return <div className={`${wrap} py-24 text-center`}><p className="font-display text-lg">We couldn't find that order.</p><Link href="/track" className={`${ghostBtn} mt-6`}>Try again</Link></div>;
   const idx = STEPS.findIndex(([s]) => s === data.status);
