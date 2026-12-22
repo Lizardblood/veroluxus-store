@@ -61,7 +61,7 @@ export default function Staff() {
   );
 }
 function Row({ o, act, busy }: any) {
-  const [t, setT] = useState(""), [c, setC] = useState("USPS");
+  const [t, setT] = useState(""), [c, setC] = useState("USPS"), [n, setN] = useState("");
   const a = o.shipping_address;
   return (
     <div className="py-5 text-sm" data-testid={`staff-order-${o.number}`}>
@@ -70,6 +70,7 @@ function Row({ o, act, busy }: any) {
         <ul className="space-y-1">{o.items.map((l: any, i: number) => <li key={i}>{l.qty} × {l.product} <span className="text-white/50">({l.options})</span></li>)}</ul>
         <div className="sm:w-60">{a.name}<br />{a.address1}{a.address2 ? `, ${a.address2}` : ""}<br />{a.city}, {a.state} {a.zip}<br /><span className="text-white/50 break-all">{o.customer.email}</span></div>
       </div>
+      {o.status === "paid" && <form onSubmit={(e) => { e.preventDefault(); act("/placed", { supplier: "RMF", supplier_order_id: n }); }} className="flex flex-col sm:flex-row gap-2 mt-4"><input aria-label="Supplier order number" value={n} onChange={(e) => setN(e.target.value)} placeholder="Supplier order number (optional)" className={`${input} sm:flex-1`} data-testid="input-staff-supplier" /><button disabled={busy} className={`${btn} gold-bg`} data-testid="button-staff-placed">Mark placed</button></form>}
       {o.status === "placed" && <form onSubmit={(e) => { e.preventDefault(); act("/ship", { tracking: t, carrier: c }); }} className="flex flex-col sm:flex-row gap-2 mt-4"><select aria-label="Carrier" value={c} onChange={(e) => setC(e.target.value)} className={`${input} [&>option]:bg-[#15111C]`}>{["USPS", "UPS", "FedEx", "DHL"].map((x) => <option key={x}>{x}</option>)}</select><input required aria-label="Tracking number" value={t} onChange={(e) => setT(e.target.value)} placeholder="Tracking number" className={`${input} sm:flex-1`} /><button disabled={busy} className={`${btn} gold-bg`}>Mark shipped and email customer</button></form>}
       {o.status === "shipped" && <p className="mt-3 text-white/70">{o.tracking?.carrier} {o.tracking?.number} <button disabled={busy} onClick={() => act("/deliver", {})} className="ml-3 underline underline-offset-4">Mark delivered</button></p>}
     </div>

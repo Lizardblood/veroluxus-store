@@ -25,7 +25,7 @@ export function EmberCard({ adminKey, adminFetch }: { adminKey: string; adminFet
     <>
       <div className={box} data-testid="card-ember">
         <h2 className={head}>EMBER</h2>
-        <p className="text-white/60 mt-2">Order confirmations, shipping updates, refunds and customer messages are copied to <span className="break-all">{d.inbox}</span>. Ember can add tracking and close messages. Placing orders, cancelling and refunding stay with you.</p>
+        <p className="text-white/60 mt-2">Order alerts, confirmations, shipping updates, refunds and customer messages are copied to <span className="break-all">{d.inbox}</span>. Ember can mark orders placed with RMF, add tracking and close messages. Cancelling and refunding stay with you. The store never emails RMF on its own.</p>
         {shown && (
           <div className="mt-4 rounded-xl ring-1 ring-[#E3B651]/50 bg-[#E3B651]/[0.07] p-4" role="status">
             <b>{shown.label}</b><p className="text-white/70 mt-1">Save this in Ember's Secure Vault now. It won't be shown again.</p>

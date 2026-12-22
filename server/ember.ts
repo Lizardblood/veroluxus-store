@@ -3,7 +3,7 @@
 import crypto from "node:crypto";
 import type { Express, Request, Response, NextFunction } from "express";
 import { sqlite, getSetting, setSetting } from "./db";
-import { parseOrder, getOrder, getOrderByNumber, updateOrder, addLog, notify } from "./orders";
+import { parseOrder, getOrder, getOrderByNumber, updateOrder, addLog, notify, buildRmfCartUrl } from "./orders";
 import { listTickets, setTicketStatus } from "./support";
 import { productData } from "./storefront";
 import { SITE_ORIGIN, CARE_EMAIL, productPath } from "@shared/seo";
@@ -12,7 +12,7 @@ const sha = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
 const load = <T,>(k: string, d: T): T => { try { return JSON.parse(getSetting(k, "")) as T; } catch { return d; } };
 const iso = () => new Date().toISOString();
 
-/** What Ember may see of an order. Supplier, cost and profit fields stay out. */
+/** What Ember may see of an order. Cost and profit fields stay out; `supplierView` adds what it needs to buy one. */
 export function emberOrder(o: any) {
   return {
     id: o.id, number: o.number, status: o.status, created_at: o.created_at, updated_at: o.updated_at, preview: o.payment_mode === "test",
@@ -26,7 +26,7 @@ export function emberOrder(o: any) {
 const refundedTotal = (o: any) => o.log.reduce((m: number, l: any) => Math.max(m, Number(/^Refunded so far: \$([\d.]+)/.exec(l.msg)?.[1] || 0)), 0);
 
 // ---------- Events ----------
-export type EventType = "order.created" | "order.paid" | "order.shipped" | "order.refunded" | "customer.message";
+export type EventType = "order.created" | "order.paid" | "order.placed" | "order.shipped" | "order.refunded" | "customer.message";
 type Ev = { id: string; type: string; at: string; body: string; state: "recorded" | "pending" | "delivered" | "failed"; tries: number; next: number; note?: string };
 type Hook = { url: string; secret: string; on: boolean };
 const KEEP = 300;
@@ -53,6 +53,19 @@ export function emit(type: EventType, once: string, data: Record<string, unknown
   } catch (e: any) { console.error("[ember] event not recorded:", type, e.message); }
 }
 export const emitOrder = (type: EventType, o: any, once = o.number, extra: Record<string, unknown> = {}) => emit(type, once, { order: emberOrder(o), ...extra });
+
+/** paid -> placed, by the owner or Ember. Records it; never contacts the supplier. */
+export function placeOrder(o: any, by: "owner" | "Ember", supplierOrder = "", note = "") {
+  const placed = updateOrder(o.id, { status: "placed", rmf_order: supplierOrder || null }, `Placed with supplier${supplierOrder ? ` (#${supplierOrder})` : ""} by ${by}`);
+  if (note) addLog(o.id, `${by} note: ${note}`);
+  emitOrder("order.placed", placed, placed.number, { placed: { by, supplier: "RMF", supplier_order_id: supplierOrder || null } });
+  return getOrder(o.id);
+}
+const supplierView = (o: any) => ["pending_payment", "cancelled"].includes(o.status) ? null : {
+  supplier: "RMF", order_id: o.rmf_order || null, cart_url: o.rmf_cart_url || buildRmfCartUrl(o),
+  embroidery: o.items.filter((l: any) => l.logo?.length).map((l: any) => ({ product: l.title, qty: l.qty, positions: l.logo })),
+  checks_done: o.log.some((l: any) => /^Pre-check/.test(l.msg)), warnings: o.issues,
+};
 
 export const sign = (secret: string, t: number, body: string) => `t=${t},v1=${crypto.createHmac("sha256", secret).update(`${t}.${body}`).digest("hex")}`;
 async function send(h: Hook, e: { id: string; type: string; body: string }) {
@@ -149,7 +162,7 @@ export function emberRoutes(app: Express, admin: (q: Request, r: Response, n: Ne
   // ----- Ember's API -----
   const A = "/api/ember/v1";
   app.use("/api/ember", ember);
-  app.get(`${A}/me`, (_q, r) => r.json({ name: "Ember", email: CARE_EMAIL, can: ["read orders", "read customers", "read products", "read events", "read messages", "mark shipped", "mark delivered", "add order notes", "open or close messages"], owner_only: ["placing supplier orders", "cancellations", "refunds", "pricing", "settings"] }));
+  app.get(`${A}/me`, (_q, r) => r.json({ name: "Ember", email: CARE_EMAIL, can: ["read orders", "read customers", "read products", "read events", "read messages", "mark placed", "mark shipped", "mark delivered", "add order notes", "open or close messages"], owner_only: ["cancellations", "refunds", "pricing", "settings", "publishing reviews"] }));
   app.get(`${A}/orders`, (q, r) => {
     const where: string[] = [], args: any = {};
     if (q.query.status) { where.push("status=@status"); args.status = String(q.query.status); }
@@ -165,8 +178,20 @@ export function emberRoutes(app: Express, admin: (q: Request, r: Response, n: Ne
     r.json({ orders: page.map(parseOrder).map(emberOrder), next_before_id: rows.length > limit ? page[page.length - 1].id : null });
   });
   const find = (q: Request, r: Response) => { const o = getOrderByNumber(String(q.params.number).toUpperCase()); if (!o) r.status(404).json({ message: "Order not found" }); return o; };
-  const detail = (o: any) => ({ order: { ...emberOrder(o), activity: o.log.filter((l: any) => !/RMF|Pre-check|cost| from IP /i.test(l.msg)) } });
+  const detail = (o: any) => ({ order: { ...emberOrder(o), supplier_order: supplierView(o), activity: o.log.filter((l: any) => /^(Ember note|Placed with supplier)/.test(l.msg) || !/RMF|Pre-check|cost| from IP /i.test(l.msg)) } });
   app.get(`${A}/orders/:number`, (q, r) => { const o = find(q, r); if (o) r.json(detail(o)); });
+  /** Ember has bought this order from the supplier. Safe to repeat; a missing supplier order number can be added by repeating. */
+  app.post(`${A}/orders/:number/placed`, (q, r) => {
+    const o = find(q, r); if (!o) return;
+    const num = String(q.body?.supplier_order_id ?? "").replace(/^#/, "").trim(), note = String(q.body?.note ?? "").trim().slice(0, 1000);
+    if (String(q.body?.supplier ?? "").trim().toUpperCase() !== "RMF") return r.status(400).json({ message: "supplier must be RMF" });
+    if (num && !/^[A-Za-z0-9][A-Za-z0-9 _-]{0,59}$/.test(num)) return r.status(400).json({ message: "supplier_order_id can use letters, numbers, spaces and dashes, up to 60 characters" });
+    if (o.status === "paid") return r.json(detail(placeOrder(o, "Ember", num, note)));
+    if (!["placed", "shipped", "delivered"].includes(o.status)) return r.status(409).json({ message: `Only a paid order can be marked placed. This one is ${o.status}.` });
+    if (num && o.rmf_order && num !== o.rmf_order) return r.status(409).json({ message: `Already placed as supplier order ${o.rmf_order}. Check with Dejuin: this may be a duplicate purchase.` });
+    if (num && !o.rmf_order) return r.json(detail(updateOrder(o.id, { rmf_order: num }, `Placed with supplier: order number #${num} added by Ember`)));
+    r.json({ ...detail(o), unchanged: true });
+  });
   app.post(`${A}/orders/:number/ship`, async (q, r) => {
     let o = find(q, r); if (!o) return;
     const tracking = String(q.body?.tracking || "").trim().toUpperCase(), carrier = CARRIERS.find((c) => c.toLowerCase() === String(q.body?.carrier || "").trim().toLowerCase());

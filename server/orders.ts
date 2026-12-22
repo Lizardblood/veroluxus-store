@@ -146,7 +146,7 @@ export const supportReplyTo = () => Array.from(new Set([cleanEmails(process.env.
 export const careBcc = (already: string[] = []) => (already.some((e) => e.toLowerCase() === CARE_EMAIL) ? [] : [CARE_EMAIL]);
 
 /** RMF's drop-ship procedure: after placing the order on rmfscrubs.com, email info@rmfscrubs.com so they ship
- *  it on our behalf with a neutral (no RMF) label. Sent automatically when the owner marks an order placed. */
+ *  it on our behalf with a neutral (no RMF) label. Never automatic: Ember orders from RMF, so this only goes out when the owner presses the dashboard button. */
 export async function emailRmfDropship(o: any) {
   const to = cleanEmails(process.env.RMF_EMAIL || "info@rmfscrubs.com").join(",");
   const owner = cleanEmails(process.env.OWNER_EMAIL);
@@ -192,11 +192,11 @@ export async function notify(kind: string, o: any) {
   const lines = o.items.map((l: any) => `${l.qty} × ${l.title} (${l.variantTitle}) ${money(l.price * l.qty)}`).join("\n");
   let to = o.email, subject = "", text = "";
   if (kind === "owner_new_order") {
-    to = cleanEmail(process.env.OWNER_EMAIL);
-    if (!to) return;
+    const owners = cleanEmails(process.env.OWNER_EMAIL);
+    to = [...owners, ...careBcc(owners)].join(",");
     subject = `New order ${o.number} — ${money(o.total)}${o.issues.length ? " (needs review)" : ""}`;
     const logoNote = o.items.some((l: any) => l.logo?.length) ? `\n\nAt RMF, add Custom Logo Embroidery on each item:\n${o.items.filter((l: any) => l.logo?.length).map((l: any) => `- ${l.title}: ${l.logo.join(" + ")}`).join("\n")}` : "";
-    text = `${lines}${logoNote}\n\nShip to: ${o.name}, ${o.address1} ${o.address2}, ${o.city}, ${o.state} ${o.zip}\n\nPlace at RMF (prefilled cart): ${o.rmf_cart_url}\n\n${o.issues.join("\n")}`;
+    text = `Order alert only. Nothing has been sent to RMF. Check that this order is still marked paid before buying it.\n\n${lines}\nTotal paid ${money(o.total)}${logoNote}\n\nShip to: ${o.name}, ${o.address1} ${o.address2}, ${o.city}, ${o.state} ${o.zip}\n\nPlace at RMF (prefilled cart): ${o.rmf_cart_url}\n\n${o.issues.join("\n")}`;
   } else if (kind === "customer_confirmation") {
     subject = `${STORE_NAME}: order ${o.number} confirmed`;
     text = `Hi ${o.name.split(" ")[0]},\n\nThanks for your order. We're preparing it now and will email tracking once it ships (usually 3–7 business days).\n\n${lines}\nTotal ${money(o.total)}\n\nTrack anytime with order number ${o.number} and this email at ${SITE}/track\n\nQuestions? Reply to this email or chat with us on our site. Unworn items can be returned within 14 days of delivery: ${SITE}/returns`;

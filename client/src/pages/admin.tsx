@@ -177,14 +177,14 @@ function OrderRow({ o, act, busy }: any) {
         <div className="mt-5 pt-4 border-t border-white/10 flex flex-col sm:flex-row gap-3 sm:items-center">
           <a href={o.rmf_cart_url} target="_blank" rel="noreferrer" className="gold-bg h-11 px-5 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2" data-testid={`button-place-rmf-${o.number}`}>1. Open prefilled RMF cart <ExternalLink size={15} /></a>
           <input value={rmf} onChange={(e) => setRmf(e.target.value)} placeholder="RMF order # (required)" data-testid={`input-rmf-order-${o.number}`} className="h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none shrink-0 sm:shrink sm:flex-1" />
-          <button onClick={() => act({ action: "placed", rmfOrder: rmf })} disabled={busy || !rmf.trim()} title="Saves the RMF order # and emails RMF the drop-ship instructions" className="h-11 px-5 rounded-full ring-1 ring-white/20 text-sm hover:ring-[#E3B651]" data-testid={`button-mark-placed-${o.number}`}>2. Mark placed & email RMF</button>
+          <button onClick={() => act({ action: "placed", rmfOrder: rmf })} disabled={busy || !rmf.trim()} title="Saves the RMF order #. Nothing is sent to RMF." className="h-11 px-5 rounded-full ring-1 ring-white/20 text-sm hover:ring-[#E3B651]" data-testid={`button-mark-placed-${o.number}`}>2. Mark placed</button>
           <button onClick={() => act({ action: "recheck" })} className="text-xs text-white/50 hover:text-white">Re-check stock</button>
         </div>
       )}
       {o.status === "placed" && (
         <div className="mt-5 text-xs text-white/50 flex flex-wrap items-center gap-3">
-          <span>RMF #{o.rmf_order || "—"} · {o.log.some((l: any) => /Drop-ship email sent/.test(l.msg)) ? "Drop-ship email sent to RMF" : <span className="text-red-300">Drop-ship email not sent</span>}</span>
-          <button onClick={() => act({ action: "rmf_email" })} disabled={busy} className="underline hover:text-white" data-testid={`button-rmf-email-${o.number}`}>Resend RMF email</button>
+          <span>RMF #{o.rmf_order || "—"} · {o.log.some((l: any) => /Drop-ship email sent/.test(l.msg)) ? "Drop-ship email sent to RMF" : o.log.some((l: any) => /^Placed with supplier.* by Ember$/.test(l.msg)) ? "Placed by Ember" : "Placed by you"}</span>
+          <button onClick={() => act({ action: "rmf_email" })} disabled={busy || !o.rmf_order} title="Emails RMF the drop-ship instructions for this order" className="underline hover:text-white disabled:opacity-40 disabled:no-underline" data-testid={`button-rmf-email-${o.number}`}>Email RMF about this order</button>
         </div>
       )}
       {o.status === "placed" && (

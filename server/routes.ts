@@ -6,7 +6,7 @@ import { bumpCatalog, syncCatalog, startSyncSchedule, pricing, repriceAll } from
 import { chat, listTickets, setTicketStatus, aiEnabled } from "./support";
 import { pixelId, capiReady, capiPurchase } from "./meta";
 import { configData, homeData, productsData, productData } from "./storefront";
-import { emberRoutes, emitOrder, recordRefund } from "./ember";
+import { emberRoutes, emitOrder, placeOrder, recordRefund } from "./ember";
 import { communityRoutes, reviewedProducts } from "./community";
 import { seoRoutes, seoOverview, runSeo, noteSearch, setVerification } from "./seo";
 import { priceCart, createOrder, getOrder, getOrderByNumber, updateOrder, onPaid, notify, sendEmail, cleanEmail, parseOrder, STORE_NAME, addLog, emailRmfDropship, POLICY_VERSION } from "./orders";
@@ -31,6 +31,8 @@ const checkoutSchema = z.object({
 
 /** After payment: server-side Purchase to Meta (deduped with the browser pixel by order number). */
 async function paidWithCapi(orderId: number, s: any) {
+  const cur = getOrder(orderId);
+  if (cur.status !== "pending_payment") return cur; // the webhook and the order page can both confirm a payment; alert once
   const o = await onPaid(orderId);
   const m = s?.metadata || {};
   if (m.ads_optout === "1") { addLog(o.id, "Customer opted out of targeted ads: Purchase not sent to Meta"); return o; }
@@ -232,10 +234,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (!o) return res.status(404).json({ message: "Not found" });
     if (action === "placed") {
       const num = String(rmfOrder || "").replace(/^#/, "").trim();
-      if (!num) return res.status(400).json({ message: "Enter the RMF order number so RMF can match the drop-ship email" });
-      o = updateOrder(id, { status: "placed", rmf_order: num }, `Placed with RMF (#${num})`);
-      await emailRmfDropship(o);
-      o = getOrder(id);
+      if (!num) return res.status(400).json({ message: "Enter the RMF order number" });
+      if (o.status !== "paid") return res.status(409).json({ message: `This order is already ${o.status}. Refresh to see the latest.` });
+      o = placeOrder(o, "owner", num);
     }
     else if (action === "rmf_email") {
       if (!o.rmf_order) return res.status(400).json({ message: "No RMF order number on this order" });
@@ -250,7 +251,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
     else if (action === "delivered") o = updateOrder(id, { status: "delivered" }, "Marked delivered");
     else if (action === "cancel") o = updateOrder(id, { status: "cancelled" }, "Cancelled — refund in Stripe if charged");
-    else if (action === "recheck") o = await onPaid(id, false);
+    else if (action === "recheck") {
+      if (o.status !== "paid") return res.status(409).json({ message: `This order is already ${o.status}. Refresh to see the latest.` });
+      o = await onPaid(id, false);
+    }
     res.json(o);
   });
 
