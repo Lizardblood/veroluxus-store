@@ -9,7 +9,7 @@ export type Page = { status: number; redirect?: string; meta: Meta; data: [unkno
 const abs = (p: string) => SITE_ORIGIN + p;
 const crumbs = (list: [string, string][]) => ({ "@type": "BreadcrumbList", itemListElement: list.map(([name, p], i) => ({ "@type": "ListItem", position: i + 1, name, item: abs(p) })) });
 const faqLd = (faq: QA[]) => (faq.length ? [{ "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }] : []);
-const ORG = { "@type": "OnlineStore", "@id": abs("/#org"), name: SITE_NAME, alternateName: "Veroluxus", url: abs("/"), logo: abs("/icon-512.png"), image: abs("/og.jpg"), slogan: "Work in Style. Care with Confidence.", description: "Online store for medical scrubs, scrub sets, lab coats and nursing uniforms in sizes XXS to 14X.", areaServed: "US" };
+const ORG = { "@type": "OnlineStore", "@id": abs("/#org"), name: SITE_NAME, alternateName: "Veroluxus", url: abs("/"), logo: abs("/icon-512.png?v=2"), image: abs("/og.jpg?v=2"), slogan: "Work in Style. Care with Confidence.", description: "Online store for medical scrubs, scrub sets, lab coats and nursing uniforms in sizes XXS to 14X.", areaServed: "US" };
 
 const FINAL = new Set(["Patient Wear", "Aprons & Chef"]);
 export function productLd(p: NonNullable<ReturnType<typeof productData>>) {
@@ -75,7 +75,7 @@ export function resolvePage(path: string, search: string): Page {
   if (gm) {
     const g = guideBySlug(gm[1]);
     if (!g) return notFound();
-    return page({ meta: guideMeta(g), ld: [crumbs([["Home", "/"], ["Guides", "/guides"], [g.h1, `/guides/${g.slug}`]]), { "@type": "Article", headline: g.h1, description: g.description, dateModified: g.updated, datePublished: g.published || g.updated, url: abs(`/guides/${g.slug}`), image: abs("/og.jpg"), author: { "@id": abs("/#org") }, publisher: { "@id": abs("/#org") } }, ...faqLd(g.faq)] });
+    return page({ meta: guideMeta(g), ld: [crumbs([["Home", "/"], ["Guides", "/guides"], [g.h1, `/guides/${g.slug}`]]), { "@type": "Article", headline: g.h1, description: g.description, dateModified: g.updated, datePublished: g.published || g.updated, url: abs(`/guides/${g.slug}`), image: abs("/og.jpg?v=2"), author: { "@id": abs("/#org") }, publisher: { "@id": abs("/#org") } }, ...faqLd(g.faq)] });
   }
   if (STATIC_META[path]) return page({ meta: STATIC_META[path], ssr: path !== "/admin" && path !== "/staff" && path !== "/checkout", ld: path === "/guides" ? [crumbs([["Home", "/"], ["Guides", "/guides"]]), { "@type": "ItemList", itemListElement: GUIDES.map((g, i) => ({ "@type": "ListItem", position: i + 1, url: abs(`/guides/${g.slug}`), name: g.h1 })) }] : [] });
   if (/^\/order\/[^/]+$/.test(path)) return page({ meta: { path, noindex: true, title: `Your order | ${SITE_NAME}`, description: "Order status." }, ssr: false });
@@ -84,7 +84,7 @@ export function resolvePage(path: string, search: string): Page {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const json = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-const ogImg = (src?: string) => (src?.includes("cdn.shopify.com") ? `${src}${src.includes("?") ? "&" : "?"}width=1200` : abs("/og.jpg"));
+const ogImg = (src?: string) => (src?.includes("cdn.shopify.com") ? `${src}${src.includes("?") ? "&" : "?"}width=1200` : abs("/og.jpg?v=2"));
 
 export function headHtml(p: Page) {
   const m = p.meta, v = verification(), url = abs(m.path), im = ogImg(m.image);
@@ -94,7 +94,7 @@ export function headHtml(p: Page) {
     p.status === 404 ? "" : `<link rel="canonical" href="${esc(url)}" />`,
     `<meta property="og:site_name" content="${SITE_NAME}" />`, `<meta property="og:type" content="${m.path.startsWith("/product/") ? "product" : "website"}" />`,
     `<meta property="og:title" content="${esc(m.title)}" />`, `<meta property="og:description" content="${esc(m.description)}" />`, `<meta property="og:url" content="${esc(url)}" />`,
-    `<meta property="og:image" content="${esc(im)}" />`, im.endsWith("/og.jpg") ? `<meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />` : "", `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta property="og:image" content="${esc(im)}" />`, im.includes("/og.jpg") ? `<meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />` : "", `<meta name="twitter:card" content="summary_large_image" />`,
     m.path === "/" && v.google ? `<meta name="google-site-verification" content="${esc(v.google)}" />` : "", m.path === "/" && v.bing ? `<meta name="msvalidate.01" content="${esc(v.bing)}" />` : "",
     p.ld.length ? `<script type="application/ld+json">${json({ "@context": "https://schema.org", "@graph": p.ld })}</script>` : "",
   ].filter(Boolean).join("\n    ");

@@ -22,13 +22,13 @@ export function pricing() {
 }
 
 /** Stitched Veroluxus logo placements (RMF Embroidery, ~$3.39 per position):
- *  chest = left-chest logo on tops/jackets/coats/dresses/aprons; pants = monogram at wearer's left front thigh. Sets get both. */
+ *  chest = VL logo on tops/jackets/coats/dresses/aprons; pants = smaller VL logo at wearer's left front thigh. Sets get both. */
 const CHEST = new Set(["Tops", "Jackets", "Lab Coats", "Dresses", "Aprons & Chef", "Scrub Sets"]);
 const PANTS = new Set(["Pants", "Scrub Sets"]);
 export function logoPlacements(category?: string | null) {
   const out: string[] = [];
-  if (category && CHEST.has(category)) out.push("Left Chest (Veroluxus left-chest logo)");
-  if (category && PANTS.has(category)) out.push("Pants, Wearer Left front thigh (Veroluxus monogram)");
+  if (category && CHEST.has(category)) out.push("Left Chest (Veroluxus VL logo, left-chest size)");
+  if (category && PANTS.has(category)) out.push("Pants, Wearer Left front thigh (Veroluxus VL logo, pants size)");
   return out;
 }
 export const logoCostFor = (category?: string | null) => Math.round(logoPlacements(category).length * pricing().logoCost * 100) / 100;

@@ -5,19 +5,18 @@ import { EmailSignup } from "@/pages/contact";
 import { productPath, collectionBySlug } from "@shared/seo";
 import { useCart, money, img, type Card } from "@/lib/store";
 
-/** Vector wordmark: crisp at any size. */
+/** VL monogram + wordmark, vector: crisp at any size. */
 export function Logo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const h = size === "lg" ? 64 : size === "sm" ? 30 : 38;
+  const h = size === "lg" ? 54 : size === "sm" ? 26 : 33;
   return (
     <span className="inline-flex items-center gap-2.5" aria-label="Veroluxus Scrubs">
-      <svg viewBox="0 0 64 64" height={h} width={h} aria-hidden="true">
+      <svg viewBox="0 0 161.4 110" height={h} width={Math.round(h * 1.467)} className="shrink-0" aria-hidden="true">
         <defs>
           <linearGradient id="vg" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#FBE7A1" /><stop offset=".45" stopColor="#E3B651" /><stop offset=".7" stopColor="#B07F25" /><stop offset="1" stopColor="#F4D47C" />
+            <stop offset="0" stopColor="#FBE7A1" /><stop offset=".55" stopColor="#E3B651" /><stop offset="1" stopColor="#C18E2E" />
           </linearGradient>
         </defs>
-        <path d="M6 10h15l11 30 11-30h15L37 56H27z" fill="url(#vg)" />
-        <path d="M8 46C24 42 42 30 56 8" stroke="#8B4FE0" strokeWidth="3.2" fill="none" strokeLinecap="round" />
+        <path d="M0 0H46V4C38 4.4 36.4 6.4 38.6 12L60.6 66.5L90.6 14C94 8 91 4.6 80 4V0H121V4C112.6 4.6 107.6 6.6 103.6 9.6L52.6 99.2C52.2 100.2 51.2 100.2 50.8 99.2L11.6 11.4C9 6 6 4.4 0 4ZM90 42.4L95.95 32L110.5 27.4C108.4 30.4 107.6 33.6 107.6 37V99.6C107.6 103.4 109.4 105.4 113.4 105.4H132C146 105.4 152.6 97 157.4 81H161.4L159 110H74V106.2C84 105.8 90 104.6 90 97.6Z" fill="url(#vg)" />
       </svg>
       <span className="flex flex-col leading-none">
         <span className={`font-display font-semibold gold-text ${size === "lg" ? "text-3xl" : size === "sm" ? "text-base" : "text-lg"}`}>VEROLUXUS</span>
