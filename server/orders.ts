@@ -3,6 +3,9 @@ import { persistOrder } from "./persist";
 import { prettySize, CARE_EMAIL } from "@shared/seo";
 import { emitOrder } from "./ember";
 import { RMF, DROPSHIP_VARIANT, EXTRA_SERVICE_VARIANT, liveVariant, pricing, logoCostFor, logoPlacements } from "./catalog";
+import { offDutyLine } from "./offduty";
+import { isTap, hasTap, rmfLines, partsOf, partLines, tapCost } from "./parts";
+import { isOffDuty, returnsText } from "@shared/offduty";
 
 export const STORE_NAME = process.env.STORE_NAME || "Veroluxus Scrubs";
 
@@ -10,7 +13,7 @@ const SITE = (process.env.SITE_URL || "https://www.veroluxus.com").replace(/\/$/
 const now = () => new Date().toISOString();
 export function parseOrder(o: any) {
   if (!o) return o;
-  return { ...o, items: JSON.parse(o.items || "[]"), issues: JSON.parse(o.issues || "[]"), log: JSON.parse(o.log || "[]") };
+  return { ...o, items: JSON.parse(o.items || "[]"), issues: JSON.parse(o.issues || "[]"), log: JSON.parse(o.log || "[]"), parts: o.parts ? JSON.parse(o.parts) : null };
 }
 export function getOrder(id: number) {
   return parseOrder(sqlite.prepare("SELECT * FROM orders WHERE id=?").get(id));
@@ -57,16 +60,17 @@ export function priceCart(items: { productId: number; variantId: number; qty: nu
     }
     const vt = v.options.filter((x: string) => x !== "Default Title").join(" / ");
     const rawVariant = choices.length ? choices.map((c) => attrs[c.name]).join(" / ") : vt || "One size";
-    lines.push({ productId: p.id, handle: p.handle, variantId: v.id, title: p.title, variantTitle: prettySize(rawVariant), rawVariant, attrs, addons, manualUpcharge, image: JSON.parse(p.images)[0], qty, price: round(v.price + addPrice), cost: round(v.cost + addCost + logoCostFor(p.category)), baseCost: v.cost, logo: logoPlacements(p.category) });
+    lines.push({ productId: p.id, handle: p.handle, variantId: v.id, title: p.title, variantTitle: prettySize(rawVariant), rawVariant, attrs, addons, manualUpcharge, image: JSON.parse(p.images)[0], qty, price: round(v.price + addPrice), cost: round(v.cost + addCost + logoCostFor(p.category)), baseCost: v.cost, logo: logoPlacements(p.category), ...(isOffDuty(p.id) ? offDutyLine(p.id) : {}) });
   }
   const subtotal = round(lines.reduce((s, l) => s + l.price * l.qty, 0));
   const pr = pricing();
   const shipping = subtotal >= pr.freeShipOver ? 0 : pr.shippingFee;
-  const goods = lines.reduce((s, l) => s + l.cost * l.qty, 0);
+  const scrubs = lines.filter((l) => !isTap(l)), goods = scrubs.reduce((s, l) => s + l.cost * l.qty, 0);
   // RMF costs: goods + $6.99 flat shipping (free over $199) + $2 dropship + neutral label max($1, 1%)
   const total = round(subtotal + shipping);
   // + Stripe card fee (2.9% + $0.30)
-  const estCost = round(goods + (goods >= 199 ? 0 : 6.99) + 2 + Math.max(1, Math.ceil(goods * 0.01)) + total * 0.029 + 0.3);
+  const rmfCost = scrubs.length ? goods + (goods >= 199 ? 0 : 6.99) + 2 + Math.max(1, Math.ceil(goods * 0.01)) : 0;
+  const estCost = round(rmfCost + tapCost(lines) + total * 0.029 + 0.3);
   return { lines, subtotal, shipping, total, estCost };
 }
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -84,7 +88,8 @@ export function createOrder(body: any, priced: ReturnType<typeof priceCart>, mod
 }
 
 /** Prefilled RMF cart link: items + $2 dropship fee + neutral-label fee, customer ship-to and drop-ship note. */
-export function buildRmfCartUrl(o: any) {
+export function buildRmfCartUrl(o: any): string | null {
+  if (hasTap(o)) { const items = rmfLines(o); if (!items.length) return null; o = { ...o, items }; }
   const goods = o.items.reduce((s: number, l: any) => s + l.cost * l.qty, 0);
   const labelQty = Math.max(1, Math.ceil(goods * 0.01));
   const addonParts = o.items.flatMap((l: any) => (l.addons || []).map((a: any) => `${a.id}:${a.qty}`));
@@ -109,13 +114,17 @@ export function buildRmfCartUrl(o: any) {
   return `${RMF}/cart/${parts.join(",")}?${q.toString()}`;
 }
 
+/** Packages in an order with Off-Duty items, as the customer may see them. */
+export const customerShipments = (o: any) => partsOf(o).map((p) => ({ status: p.status, tracking: p.tracking, carrier: p.carrier, items: partLines(o, p.key).map((l) => ({ qty: l.qty, title: l.title })) }));
+
 /** Runs automatically when payment clears: live stock/cost check at RMF, margin check, cart link, notifications. */
 export async function onPaid(id: number, sendEmails = true) {
   let o = updateOrder(id, { status: "paid" }, "Payment confirmed");
   if (sendEmails) emitOrder("order.paid", o);
   const issues: string[] = [];
   let liveGoods = 0;
-  for (const l of o.items) {
+  const tap = hasTap(o);
+  for (const l of rmfLines(o)) {
     try {
       const v = await liveVariant(l.handle, l.variantId);
       if (!v) issues.push(`${l.title} (${l.rawVariant || l.variantTitle}) no longer listed at RMF`);
@@ -130,10 +139,10 @@ export async function onPaid(id: number, sendEmails = true) {
       issues.push(`Could not reach RMF to verify ${l.title}; check before placing`);
     }
   }
-  const realCost = liveGoods ? liveGoods + (liveGoods >= 199 ? 0 : 6.99) + 2 + Math.max(1, Math.ceil(liveGoods * 0.01)) + o.total * 0.029 + 0.3 : o.est_cost;
-  if (realCost > o.total) issues.push(`Order would lose money: RMF cost ~$${realCost.toFixed(2)} vs collected $${o.total.toFixed(2)}`);
+  const realCost = liveGoods ? liveGoods + (liveGoods >= 199 ? 0 : 6.99) + 2 + Math.max(1, Math.ceil(liveGoods * 0.01)) + o.total * 0.029 + 0.3 + tapCost(o.items) : o.est_cost;
+  if (realCost > o.total) issues.push(`Order would lose money: ${tap ? "supplier" : "RMF"} cost ~$${realCost.toFixed(2)} vs collected $${o.total.toFixed(2)}`);
   o = updateOrder(id, { rmf_cart_url: buildRmfCartUrl(o), issues: JSON.stringify(issues) },
-    issues.length ? `Pre-check flagged ${issues.length} issue(s)` : "Pre-check passed: stock and cost verified at RMF. Ready to place.");
+    issues.length ? `Pre-check flagged ${issues.length} issue(s)` : !tap ? "Pre-check passed: stock and cost verified at RMF. Ready to place." : rmfLines(o).length ? "Pre-check passed for the RMF items. Confirm Off-Duty stock at Tapstitch when placing." : "Pre-check done. Confirm Off-Duty stock at Tapstitch when placing.");
   if (sendEmails) { await notify("owner_new_order", o);
   await notify("customer_confirmation", o); }
   return o;
@@ -151,7 +160,8 @@ export async function emailRmfDropship(o: any) {
   const to = cleanEmails(process.env.RMF_EMAIL || "info@rmfscrubs.com").join(",");
   const owner = cleanEmails(process.env.OWNER_EMAIL);
   const ship = [o.name, o.address1, o.address2, `${o.city}, ${o.state} ${o.zip}`, "United States", o.phone ? `Phone: ${o.phone}` : ""].filter(Boolean).join("\n");
-  const items = o.items.map((l: any) => {
+  const mine = rmfLines(o);
+  const items = mine.map((l: any) => {
     const a = [l.rawVariant || l.variantTitle, ...(l.attrs ? Object.entries(l.attrs).map(([k, v]) => `${k}: ${v}`) : [])].filter(Boolean).join(", ");
     return `- ${l.qty} x ${l.title} (${a})${l.sku ? ` SKU ${l.sku}` : ""}${l.logo?.length ? `\n    Embroidery: ${l.logo.join(" + ")}` : ""}`;
   }).join("\n");
@@ -163,7 +173,7 @@ We have placed order #${o.rmf_order} on rmfscrubs.com. This is a DROP SHIP order
 Please process order with Blank Labels, Drop Ship Order:
 - Ship directly to our customer at the address below, on our behalf.
 - Neutral label only: no RMF branding, invoice, pricing or promotional material in the package.
-- The $2 drop-ship fee and neutral-label fee were added at checkout.${o.items.some((l: any) => l.logo?.length) ? "\n- Please add our Veroluxus logo embroidery at the positions listed under each item (logo files on record with you)." : ""}
+- The $2 drop-ship fee and neutral-label fee were added at checkout.${mine.some((l: any) => l.logo?.length) ? "\n- Please add our Veroluxus logo embroidery at the positions listed under each item (logo files on record with you)." : ""}
 
 RMF order number: #${o.rmf_order}
 Our reference: ${o.number}
@@ -196,13 +206,20 @@ export async function notify(kind: string, o: any) {
     to = [...owners, ...careBcc(owners)].join(",");
     subject = `New order ${o.number} — ${money(o.total)}${o.issues.length ? " (needs review)" : ""}`;
     const logoNote = o.items.some((l: any) => l.logo?.length) ? `\n\nAt RMF, add Custom Logo Embroidery on each item:\n${o.items.filter((l: any) => l.logo?.length).map((l: any) => `- ${l.title}: ${l.logo.join(" + ")}`).join("\n")}` : "";
-    text = `Order alert only. Nothing has been sent to RMF. Check that this order is still marked paid before buying it.\n\n${lines}\nTotal paid ${money(o.total)}${logoNote}\n\nShip to: ${o.name}, ${o.address1} ${o.address2}, ${o.city}, ${o.state} ${o.zip}\n\nPlace at RMF (prefilled cart): ${o.rmf_cart_url}\n\n${o.issues.join("\n")}`;
+    const tl = o.items.filter(isTap);
+    const tapNote = tl.length ? `\n\nPlace at Tapstitch:\n${tl.map((l: any) => `- ${l.qty} x ${l.title}: ${l.rawVariant}${l.origin === "INTL" ? " (international)" : ""}${l.designRef ? `, design ${l.designRef}` : ""}`).join("\n")}` : "";
+    text = `Order alert only. Nothing has been sent to ${tapNote ? "any supplier" : "RMF"}. Check that this order is still marked paid before buying it.\n\n${lines}\nTotal paid ${money(o.total)}${logoNote}\n\nShip to: ${o.name}, ${o.address1} ${o.address2}, ${o.city}, ${o.state} ${o.zip}${o.rmf_cart_url ? `\n\nPlace at RMF (prefilled cart): ${o.rmf_cart_url}` : ""}${tapNote}\n\n${o.issues.join("\n")}`;
   } else if (kind === "customer_confirmation") {
     subject = `${STORE_NAME}: order ${o.number} confirmed`;
-    text = `Hi ${o.name.split(" ")[0]},\n\nThanks for your order. We're preparing it now and will email tracking once it ships (usually 3–7 business days).\n\n${lines}\nTotal ${money(o.total)}\n\nTrack anytime with order number ${o.number} and this email at ${SITE}/track\n\nQuestions? Reply to this email or chat with us on our site. Unworn items can be returned within 14 days of delivery: ${SITE}/returns`;
+    const tl = o.items.filter(isTap), scrubs = tl.length < o.items.length;
+    const when = !tl.length ? "We're preparing it now and will email tracking once it ships (usually 3–7 business days)."
+      : `We're preparing it now and will email tracking as each package ships.\n${Array.from(new Set<string>(tl.map((l: any) => l.delivery))).map((d) => `\n${tl.filter((l: any) => l.delivery === d).map((l: any) => l.title).join(", ")}: ${d[0].toLowerCase() + d.slice(1)}.`).join("")}${scrubs ? "\nScrubs: usually ship in 3–7 business days." : ""}`;
+    const std = `Unworn items can be returned within 14 days of delivery: ${SITE}/returns`;
+    const ret = !tl.length ? std : `${returnsText(tl[0].returnRule)}${scrubs ? `\n\nFor scrubs: u${std.slice(1)}` : `\n\nFull policy: ${SITE}/returns`}`;
+    text = `Hi ${o.name.split(" ")[0]},\n\nThanks for your order. ${when}\n\n${lines}\nTotal ${money(o.total)}\n\nTrack anytime with order number ${o.number} and this email at ${SITE}/track\n\nQuestions? Reply to this email or chat with us on our site. ${ret}`;
   } else if (kind === "customer_shipped") {
-    subject = `${STORE_NAME}: order ${o.number} has shipped`;
-    text = `Good news, your order is on the way.\n\nCarrier: ${o.carrier || "—"}\nTracking: ${o.tracking}\n\nOrder ${o.number}\n\nQuestions? Reply to this email or chat with us at ${SITE}`;
+    subject = `${STORE_NAME}: ${o.shipment?.partial ? "part of " : ""}order ${o.number} has shipped`;
+    text = `Good news, your order is on the way.\n\nCarrier: ${o.carrier || "—"}\nTracking: ${o.tracking}\n\nOrder ${o.number}${o.shipment ? `\n\nIn this package:\n${o.shipment.items}${o.shipment.more ? "\n\nThe rest of your order ships separately, and we'll email its tracking too." : ""}` : ""}\n\nQuestions? Reply to this email or chat with us at ${SITE}`;
   } else if (kind === "customer_refunded") {
     subject = `${STORE_NAME}: refund for order ${o.number}`;
     text = `Hi ${o.name.split(" ")[0]},\n\nWe've issued a refund of ${money(o.refund_amount)} for order ${o.number}. It goes back to your original payment method, and your bank may take 5–10 business days to show it.\n\nQuestions? Reply to this email or chat with us at ${SITE}`;

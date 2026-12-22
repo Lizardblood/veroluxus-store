@@ -36,7 +36,7 @@ async function connect() {
 const ORDER_COLS = [
   "id", "number", "email", "name", "phone", "address1", "address2", "city", "state", "zip", "country", "items",
   "subtotal", "shipping", "total", "est_cost", "status", "payment_mode", "stripe_session", "rmf_cart_url",
-  "rmf_order", "tracking", "carrier", "issues", "log", "created_at", "updated_at",
+  "rmf_order", "tracking", "carrier", "issues", "log", "created_at", "updated_at", "parts",
 ];
 
 export const durable = () => !!pool;
@@ -46,6 +46,7 @@ export async function initPersistence() {
   pool = await connect();
   await pool.query(`CREATE TABLE IF NOT EXISTS vx_orders (id INTEGER PRIMARY KEY, number TEXT UNIQUE, data JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT now())`);
   await pool.query(`CREATE TABLE IF NOT EXISTS vx_settings (key TEXT PRIMARY KEY, value TEXT)`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS vx_images (id TEXT PRIMARY KEY, data BYTEA NOT NULL)`);
   const s = await pool.query("SELECT key, value FROM vx_settings");
   const putS = sqlite.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value");
   for (const r of s.rows) putS.run(r.key, r.value);
@@ -82,4 +83,18 @@ export function persistSetting(key: string, value: string) {
   return retry(`setting ${key}`, () => db.query(
     "INSERT INTO vx_settings (key, value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value", [key, value],
   ));
+}
+
+/** Off-Duty photos. The local copy is lost on every deploy, so originals live in Postgres; resized copies are only local. */
+export async function saveImage(id: string, data: Buffer, durableCopy = true) {
+  if (pool && durableCopy) await pool.query("INSERT INTO vx_images (id, data) VALUES ($1,$2) ON CONFLICT (id) DO NOTHING", [id, data]);
+  sqlite.prepare("INSERT OR REPLACE INTO images (id, data) VALUES (?,?)").run(id, data);
+}
+export async function loadImage(id: string): Promise<Buffer | null> {
+  const r = sqlite.prepare("SELECT data FROM images WHERE id=?").get(id) as any;
+  if (r) return r.data;
+  if (!pool || id.includes("@")) return null;
+  const p = (await pool.query("SELECT data FROM vx_images WHERE id=$1", [id])).rows[0];
+  if (p) sqlite.prepare("INSERT OR REPLACE INTO images (id, data) VALUES (?,?)").run(id, p.data);
+  return p?.data || null;
 }

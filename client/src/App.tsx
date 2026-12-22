@@ -21,13 +21,13 @@ function AppRouter() {
   const { data: cfg } = useQuery<any>({ queryKey: ["/api/config"] });
   const first = useRef(true);
   const back = useRef(false);
-  useEffect(() => { initPixel(cfg?.metaPixelId); }, [cfg?.metaPixelId]);
+  useEffect(() => { if (!loc.startsWith("/preview/")) initPixel(cfg?.metaPixelId); }, [cfg?.metaPixelId, loc]); // preview links are private
   useEffect(() => { const h = () => { back.current = true; }; window.addEventListener("popstate", h); return () => window.removeEventListener("popstate", h); }, []);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     if (!back.current) window.scrollTo({ top: 0 }); // Back keeps your place in the list
     back.current = false;
-    if (!/^\/(admin|staff)/.test(loc)) pageView();
+    if (!/^\/(admin|staff|preview)/.test(loc)) pageView();
   }, [loc]);
   return (
     <Switch>
@@ -35,6 +35,7 @@ function AppRouter() {
       <Route path="/shop"><Shop key="shop" /></Route>
       <Route path="/collections/:slug">{(p) => <Shop key={p.slug} slug={p.slug} />}</Route>
       <Route path="/product/:id/:slug?">{(p) => <Product key={p.id} id={p.id} />}</Route>
+      <Route path="/preview/:id">{(p) => <Product key={"preview" + p.id} id={p.id} preview />}</Route>
       <Route path="/guides" component={Guides} />
       <Route path="/guides/:slug">{(p) => <GuidePage key={p.slug} slug={p.slug} />}</Route>
       <Route path="/checkout" component={Checkout} />

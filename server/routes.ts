@@ -8,8 +8,11 @@ import { pixelId, capiReady, capiPurchase } from "./meta";
 import { configData, homeData, productsData, productData } from "./storefront";
 import { emberRoutes, emitOrder, placeOrder, recordRefund } from "./ember";
 import { communityRoutes, reviewedProducts } from "./community";
+import { offDutyRoutes } from "./offduty";
+import { partsOf, hasTap } from "./parts";
+import { placePart, shipPart, deliverPart } from "./ember";
 import { seoRoutes, seoOverview, runSeo, noteSearch, setVerification } from "./seo";
-import { priceCart, createOrder, getOrder, getOrderByNumber, updateOrder, onPaid, notify, sendEmail, cleanEmail, parseOrder, STORE_NAME, addLog, emailRmfDropship, POLICY_VERSION } from "./orders";
+import { customerShipments, priceCart, createOrder, getOrder, getOrderByNumber, updateOrder, onPaid, notify, sendEmail, cleanEmail, parseOrder, STORE_NAME, addLog, emailRmfDropship, POLICY_VERSION } from "./orders";
 
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "change-me";
 const STRIPE_KEY = process.env.STRIPE_SECRET_KEY || "";
@@ -57,6 +60,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   seoRoutes(app);
   emberRoutes(app, admin, STRIPE_KEY ? (p) => stripe(p) : null);
   communityRoutes(app, admin);
+  offDutyRoutes(app, admin);
 
   app.get("/api/health", (_q, r) => r.json({ ok: true }));
   app.get("/api/config", (_req, res) => { res.json(configData()); });
@@ -84,7 +88,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     try {
       const priced = priceCart(parsed.data.items);
       const order = createOrder(parsed.data, priced, STRIPE_KEY ? "stripe" : "test");
-      addLog(order.id, `Customer agreed to Terms of Use & Return Policy (${POLICY_VERSION}) from IP ${String(req.headers["x-forwarded-for"] || req.ip || "").split(",")[0].trim()}`);
+      addLog(order.id, `Customer agreed to Terms of Use & Return Policy (${POLICY_VERSION}${hasTap(order) ? " with Off-Duty terms" : ""}) from IP ${String(req.headers["x-forwarded-for"] || req.ip || "").split(",")[0].trim()}`);
       emitOrder("order.created", order);
       if (!STRIPE_KEY) return res.json({ orderId: order.id, number: order.number, mode: "test" });
       const base = SITE_URL || req.headers.origin || "";
@@ -149,14 +153,14 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (o.status === "pending_payment" && o.stripe_session && STRIPE_KEY) {
       try { const s = await stripe(`checkout/sessions/${o.stripe_session}`); if (s.payment_status === "paid") o = await paidWithCapi(o.id, s); } catch {}
     }
-    res.json({ number: o.number, status: o.status, items: o.items.map(({ cost, handle, baseCost, logo, addons, manualUpcharge, rawVariant, ...l }: any) => l), subtotal: o.subtotal, shipping: o.shipping, total: o.total, tracking: o.tracking, carrier: o.carrier, created_at: o.created_at, name: o.name, city: o.city, state: o.state, mode: o.payment_mode, id: o.id, reviewed: reviewedProducts(o.number) });
+    res.json({ number: o.number, status: o.status, items: o.items.map(({ cost, handle, baseCost, logo, addons, manualUpcharge, rawVariant, supplier, origin, supplierShipping, designRef, ...l }: any) => l), subtotal: o.subtotal, shipping: o.shipping, total: o.total, tracking: o.tracking, carrier: o.carrier, ...(hasTap(o) ? { shipments: customerShipments(o) } : {}), created_at: o.created_at, name: o.name, city: o.city, state: o.state, mode: o.payment_mode, id: o.id, reviewed: reviewedProducts(o.number) });
   });
 
   // ---------- Owner admin ----------
   app.post("/api/admin/login", (req, res) => req.body?.key === ADMIN_PASSWORD ? res.json({ ok: true }) : res.status(401).json({ message: "Wrong password" }));
 
   app.get("/api/admin/overview", admin, (_req, res) => {
-    const orders = (sqlite.prepare("SELECT * FROM orders WHERE status <> 'pending_payment' ORDER BY id DESC LIMIT 200").all() as any[]).map(parseOrder);
+    const orders = (sqlite.prepare("SELECT * FROM orders WHERE status <> 'pending_payment' ORDER BY id DESC LIMIT 200").all() as any[]).map(parseOrder).map((o) => (hasTap(o) ? { ...o, parts: partsOf(o) } : o));
     const paid = orders.filter((o) => o.status !== "cancelled");
     res.json({
       orders,
@@ -232,6 +236,17 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     const { action, rmfOrder, tracking, carrier } = req.body || {};
     let o = getOrder(id);
     if (!o) return res.status(404).json({ message: "Not found" });
+    // Orders with Off-Duty items: each supplier's part is placed, shipped and delivered on its own.
+    if (hasTap(o) && ["placed", "shipped", "delivered"].includes(action)) {
+      const p = partsOf(o).find((x) => x.key === req.body.part);
+      if (!p) return res.status(400).json({ message: "Choose which part of the order" });
+      const num = String(rmfOrder || "").replace(/^#/, "").trim();
+      if (action === "placed" && !num) return res.status(400).json({ message: "Enter the supplier's order number" });
+      if (action === "shipped" && !tracking) return res.status(400).json({ message: "Tracking number required" });
+      const x = action === "placed" ? placePart(o, p.key, "owner", num) : action === "shipped" ? await shipPart(o, p.key, "owner", String(tracking).trim(), carrier || "USPS") : deliverPart(o, p.key, "owner");
+      if (x.error) return res.status(409).json({ message: x.error });
+      return res.json(x.order);
+    }
     if (action === "placed") {
       const num = String(rmfOrder || "").replace(/^#/, "").trim();
       if (!num) return res.status(400).json({ message: "Enter the RMF order number" });

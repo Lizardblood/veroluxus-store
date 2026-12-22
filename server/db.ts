@@ -54,3 +54,5 @@ export function setSetting(key: string, value: string) {
 try { sqlite.exec("ALTER TABLE products ADD COLUMN img_ok INTEGER DEFAULT 1"); } catch {}
 try { sqlite.exec("ALTER TABLE products ADD COLUMN choices TEXT DEFAULT '[]'"); } catch {}
 try { sqlite.exec("ALTER TABLE products ADD COLUMN details TEXT"); } catch {}
+try { sqlite.exec("ALTER TABLE orders ADD COLUMN parts TEXT"); } catch {} // JSON, only for orders with Off-Duty items
+sqlite.exec("CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, data BLOB)");

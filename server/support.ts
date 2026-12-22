@@ -8,6 +8,10 @@
 import { sqlite, getSetting, setSetting } from "./db";
 import { getOrderByNumber, sendEmail, cleanEmails, careBcc, supportReplyTo, STORE_NAME } from "./orders";
 import { emit } from "./ember";
+import { customerShipments } from "./orders";
+import { hasTap } from "./parts";
+import { offDutySold, offDutyReturns } from "./offduty";
+import { returnsText } from "@shared/offduty";
 import { pricing } from "./catalog";
 import { prettySize, productPath, CARE_EMAIL } from "@shared/seo";
 import { productData, logoCopyOn } from "./storefront";
@@ -18,6 +22,7 @@ export function storeFacts() {
   const pr = pricing();
   return {
     store: STORE_NAME,
+    ...(offDutySold() ? { offDuty: `Off-Duty is our own line of printed hoodies, a crewneck and tees (category "Off-Duty"), with different delivery times and returns from scrubs. Each product page has its delivery estimate; quote it from get_product. The 14-day return policy does not apply to them. ${returnsText(offDutyReturns())}` } : {}),
     shipping: `Ships from our US fulfillment partner. Orders go to fulfillment right after payment and usually arrive within 3–7 business days after dispatch. Exact ship dates are not guaranteed; the tracking email has the carrier estimate. Shipping is $${pr.shippingFee.toFixed(2)}, free on orders over $${pr.freeShipOver}. US addresses only. A tracking number is emailed as soon as the package ships.`,
     sizing: "Most styles run XXS to 14X in standard US scrub sizing; a few stop earlier. We write 2X, 3X and so on, which is the same as 2XL, 3XL. Most product pages have a size chart (body measurements, up to 12X). For 13X or 14X, collect chest and hip measurements with a hand-off so the team can confirm the fit. Unisex styles fit relaxed; women's styles are tailored through the waist. Between sizes, size up. Some extended sizes carry a small upcharge, shown on the size button.",
     orderTracking: `Customers can track any order at ${SITE}/track with their order number (starts with VX) and the email used at checkout.`,
@@ -41,13 +46,13 @@ const STATUS_TEXT: Record<string, string> = {
   cancelled: "cancelled",
 };
 
-function lookupOrder(number: string, email: string) {
+function lookupOrder(number: string, email: string): any {
   const o = getOrderByNumber(String(number || "").trim().toUpperCase());
   if (!o || o.email.toLowerCase() !== String(email || "").trim().toLowerCase()) return { found: false, note: "No order matches that number and email." };
   return {
     found: true, number: o.number, status: STATUS_TEXT[o.status] || o.status, placedOn: o.created_at.slice(0, 10),
     items: o.items.map((l: any) => `${l.qty} × ${l.title} (${l.variantTitle})`), total: `$${o.total.toFixed(2)}`,
-    carrier: o.carrier || null, tracking: o.tracking || null, trackPage: `${SITE}/track`,
+    carrier: o.carrier || null, tracking: o.tracking || null, ...(hasTap(o) ? { shipments: customerShipments(o) } : {}), trackPage: `${SITE}/track`,
   };
 }
 
@@ -72,7 +77,7 @@ function searchProducts(query: string, opts: { category?: string; maxPrice?: num
 }
 const STOP = new Set(["the", "and", "for", "with", "you", "have", "any", "show", "want", "need", "looking", "some", "scrub", "scrubs", "do", "can", "what", "are", "your"]);
 
-function getProduct(id: number) {
+function getProduct(id: number): any {
   const p = sqlite.prepare("SELECT * FROM products WHERE id=?").get(Number(id)) as any;
   if (!p) return { found: false };
   const ch = JSON.parse(p.choices || "[]");
@@ -82,7 +87,7 @@ function getProduct(id: number) {
     found: true, id: p.id, title: p.title, price: p.min_price, available: !!p.available, url: `${SITE}${productPath(p)}`,
     colors: ch.find((c: any) => c.name === "Color")?.values.map((v: any) => v.v) || [],
     sizes: (ch.find((c: any) => c.name === "Size")?.values || []).map((v: any) => v.addPrice ? `${prettySize(v.v)} (+$${v.addPrice})` : prettySize(v.v)),
-    features: d?.features?.slice(0, 10) || [], description: d?.intro?.join(" ").slice(0, 600) || clean.body.slice(0, 600),
+    features: d?.features?.slice(0, 10) || [], ...(clean.offDuty || {}), description: d?.intro?.join(" ").slice(0, 600) || clean.body.slice(0, 600),
     sizeChart: d?.charts?.[0] ? { head: d.charts[0].head, rows: d.charts[0].rows.slice(0, 20) } : null,
   };
 }
@@ -129,7 +134,7 @@ ${JSON.stringify(storeFacts(), null, 1)}`;
 
 const TOOLS = [
   { name: "lookup_order", description: "Look up an order's status, items and tracking. Requires order number and checkout email.", input_schema: { type: "object", properties: { number: { type: "string" }, email: { type: "string" } }, required: ["number", "email"] } },
-  { name: "search_products", description: "Search the live catalog. Returns up to 4 products shown to the customer as cards.", input_schema: { type: "object", properties: { query: { type: "string" }, category: { type: "string", enum: ["Scrub Sets", "Tops", "Pants", "Jackets", "Lab Coats", "Dresses", "Patient Wear", "Aprons & Chef", "More"] }, maxPrice: { type: "number" } }, required: ["query"] } },
+  { name: "search_products", description: "Search the live catalog. Returns up to 4 products shown to the customer as cards.", input_schema: { type: "object", properties: { query: { type: "string" }, category: { type: "string", enum: ["Scrub Sets", "Tops", "Pants", "Jackets", "Lab Coats", "Dresses", "Patient Wear", "Aprons & Chef", "More", "Off-Duty"] }, maxPrice: { type: "number" } }, required: ["query"] } },
   { name: "get_product", description: "Full details of one product: colors, sizes (with upcharges), features, size chart.", input_schema: { type: "object", properties: { id: { type: "number" } }, required: ["id"] } },
   { name: "hand_off", description: "Send the case to the human team by email. Use for returns, exchanges, problems, changes, or anything unresolved.", input_schema: { type: "object", properties: { name: { type: "string" }, email: { type: "string" }, order: { type: "string" }, topic: { type: "string" }, message: { type: "string", description: "Clear summary of what the customer needs" } }, required: ["email", "message"] } },
 ];

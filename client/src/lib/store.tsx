@@ -34,10 +34,10 @@ export const useCart = () => useContext(CartCtx);
 export const money = (n: number) => `$${n.toFixed(2)}`;
 
 export type Card = { id: number; handle: string; title: string; category: string; audience: string; fabric: string; image: string; image2: string | null; price: number; available: boolean; trending: boolean; isNew: boolean };
-export type Config = { storeName: string; livepayments: boolean; freeShipOver: number; shippingFee: number; metaPixelId?: string | null };
+export type Config = { storeName: string; livepayments: boolean; freeShipOver: number; shippingFee: number; metaPixelId?: string | null; offDuty?: { live: boolean; returns: string | null } };
 
 /** Shopify CDN: request a sized rendition so images are crisp (2x) but light. */
 export function img(src: string, w: number) {
   if (!src) return src;
-  return src.includes("cdn.shopify.com") ? `${src}${src.includes("?") ? "&" : "?"}width=${w}` : src;
+  return src.includes("cdn.shopify.com") || src.includes("/media/") ? `${src}${src.includes("?") ? "&" : "?"}width=${w}` : src;
 }

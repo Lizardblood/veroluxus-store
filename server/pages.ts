@@ -4,6 +4,7 @@ import { catalogVersion, logoPlacements } from "./catalog";
 import { configData, homeData, productsData, productData, verification } from "./storefront";
 import { COLLECTIONS, collectionBySlug, HOME_META, NOT_FOUND_META, STATIC_META, PRODUCT_PARAMS, SITE_NAME, SITE_ORIGIN, paramsOf, productMeta, productPath, productsQs, shopHref, shopMeta, tidyTitle, type Meta, type QA } from "@shared/seo";
 import { GUIDES, guideBySlug, guideMeta } from "@shared/guides";
+import { OFF_DUTY } from "@shared/offduty";
 
 export type Page = { status: number; redirect?: string; meta: Meta; data: [unknown[], unknown][]; ld: any[]; ssr: boolean };
 const abs = (p: string) => SITE_ORIGIN + p;
@@ -11,7 +12,7 @@ const crumbs = (list: [string, string][]) => ({ "@type": "BreadcrumbList", itemL
 const faqLd = (faq: QA[]) => (faq.length ? [{ "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }] : []);
 const ORG = { "@type": "OnlineStore", "@id": abs("/#org"), name: SITE_NAME, alternateName: "Veroluxus", url: abs("/"), logo: abs("/icon-512.png?v=2"), image: abs("/og.jpg?v=2"), slogan: "Work in Style. Care with Confidence.", description: "Online store for medical scrubs, scrub sets, lab coats and nursing uniforms in sizes XXS to 14X.", areaServed: "US" };
 
-const FINAL = new Set(["Patient Wear", "Aprons & Chef"]);
+const FINAL = new Set(["Patient Wear", "Aprons & Chef", OFF_DUTY]); // no 14-day return
 export function productLd(p: NonNullable<ReturnType<typeof productData>>) {
   const cfg = configData();
   const colors = p.choices.find((c: any) => c.name === "Color")?.values.map((v: any) => v.v) || [];
@@ -19,7 +20,7 @@ export function productLd(p: NonNullable<ReturnType<typeof productData>>) {
   return {
     "@type": "Product", "@id": abs(productPath(p)) + "#product", name: tidyTitle(p.title), url: abs(productPath(p)), sku: String(p.id), image: p.images,
     description: productMeta(p).description + (p.details?.features?.length ? " " + p.details.features.slice(0, 6).join(". ") + "." : ""), category: p.category,
-    ...(logoPlacements(p.category).length ? { brand: { "@type": "Brand", name: "Veroluxus" } } : {}),
+    ...(logoPlacements(p.category).length || p.category === OFF_DUTY ? { brand: { "@type": "Brand", name: "Veroluxus" } } : {}),
     ...(colors.length ? { color: colors.slice(0, 40).join(", ") } : {}),
     audience: { "@type": "PeopleAudience", ...(p.audience === "Women" ? { suggestedGender: "female" } : p.audience === "Unisex" ? { suggestedGender: "unisex" } : { suggestedMaxAge: 16 }) },
     offers: {
@@ -54,6 +55,7 @@ export function resolvePage(path: string, search: string): Page {
     const all = { ...params, ...(c?.base || {}) };
     const d = productsData(all);
     if (d.page > 1 && d.page > d.pages) return notFound();
+    if (c?.slug === "off-duty" && !d.total) return notFound(); // not launched yet
     const meta = shopMeta(params, c);
     const first = d.page === 1;
     return page({ meta: { ...meta, image: d.items[0]?.image }, data: [[["/api/products", productsQs(all)], d]], ld: meta.noindex ? [] : [
@@ -71,6 +73,7 @@ export function resolvePage(path: string, search: string): Page {
     return page({ meta: { ...productMeta(p), noindex: !p.available || undefined }, data: [[["/api/products", pm[1]], p]],
       ld: [crumbs([["Home", "/"], ["Shop", "/shop"], ...(cat ? [[cat.h1, `/collections/${cat.slug}`] as [string, string]] : []), [tidyTitle(p.title), productPath(p)]]), productLd(p)] });
   }
+  if (/^\/preview\/\d+$/.test(path)) return page({ meta: { path, noindex: true, title: `Private preview | ${SITE_NAME}`, description: "Private preview." }, ssr: false });
   const gm = path.match(/^\/guides\/([a-z0-9-]+)$/);
   if (gm) {
     const g = guideBySlug(gm[1]);
@@ -84,7 +87,7 @@ export function resolvePage(path: string, search: string): Page {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const json = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-const ogImg = (src?: string) => (src?.includes("cdn.shopify.com") ? `${src}${src.includes("?") ? "&" : "?"}width=1200` : abs("/og.jpg?v=2"));
+const ogImg = (src?: string) => (src?.includes("cdn.shopify.com") || src?.includes("/media/") ? `${src}${src.includes("?") ? "&" : "?"}width=1200` : abs("/og.jpg?v=2"));
 
 export function headHtml(p: Page) {
   const m = p.meta, v = verification(), url = abs(m.path), im = ogImg(m.image);

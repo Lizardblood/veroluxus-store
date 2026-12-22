@@ -52,7 +52,7 @@ app.use((req, res, next) => {
     if (path.startsWith("/api")) {
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
       // Customer details and access keys must not end up in the logs.
-      if (capturedJsonResponse && !/^\/api\/(admin|ember|track|checkout|support|contact|subscribe|reviews)\b/i.test(path)) {
+      if (capturedJsonResponse && !/^\/api\/(admin|ember|track|checkout|support|contact|subscribe|reviews|offduty)\b/i.test(path)) {
         logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
       }
 

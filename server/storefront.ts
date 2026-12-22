@@ -4,6 +4,8 @@ import { pricing } from "./catalog";
 import { pixelId } from "./meta";
 import { prettyText, sizeRange, LOGO_COPY_PRODUCT } from "@shared/seo";
 import { productReviews, latestReviews } from "./community";
+import { offDutyLive, offDutySold, offDutyReturns, offDutyInfo } from "./offduty";
+import { OFF_DUTY, isOffDuty } from "@shared/offduty";
 
 /** Owner switch: the stitched-logo wording shows only once the supplier has confirmed the embroidery. */
 export const logoCopyOn = () => getSetting("logo_copy", "") === "1";
@@ -32,7 +34,7 @@ export function trendingIds(limit: number) {
 
 export function configData() {
   const p = pricing();
-  return { storeName: process.env.STORE_NAME || "Veroluxus Scrubs", livepayments: !!process.env.STRIPE_SECRET_KEY, freeShipOver: p.freeShipOver, shippingFee: p.shippingFee, metaPixelId: pixelId() || null };
+  return { storeName: process.env.STORE_NAME || "Veroluxus Scrubs", livepayments: !!process.env.STRIPE_SECRET_KEY, freeShipOver: p.freeShipOver, shippingFee: p.shippingFee, metaPixelId: pixelId() || null, ...(offDutySold() ? { offDuty: { live: offDutyLive(), returns: offDutyReturns() } } : {}) };
 }
 
 export function homeData() {
@@ -42,7 +44,8 @@ export function homeData() {
   const cats = sqlite.prepare("SELECT category, COUNT(*) n, MIN(min_price) from_price, (SELECT images FROM products p2 WHERE p2.category=p.category AND p2.available=1 ORDER BY COALESCE(rmf_rank,999) LIMIT 1) img FROM products p WHERE available=1 GROUP BY category ORDER BY n DESC").all() as any[];
   const total = (sqlite.prepare("SELECT COUNT(*) c FROM products WHERE available=1").get() as any).c;
   const reviews = latestReviews();
-  return { ...(reviews.length ? { reviews } : {}), trending, fresh, total, categories: cats.map((c) => ({ name: c.category, count: c.n, from: c.from_price, image: c.img ? JSON.parse(c.img)[0] : null })) };
+  const offDuty = offDutyLive() ? (sqlite.prepare("SELECT * FROM products WHERE available=1 AND category=? ORDER BY id").all(OFF_DUTY) as any[]).map(card) : [];
+  return { ...(reviews.length ? { reviews } : {}), ...(offDuty.length ? { offDuty } : {}), trending, fresh, total, categories: cats.map((c) => ({ name: c.category, count: c.n, from: c.from_price, image: c.img ? JSON.parse(c.img)[0] : null })) };
 }
 
 export function filterSql(p: Record<string, string>) {
@@ -82,7 +85,9 @@ function fixChart(c: { head: string[]; rows: string[][] }, range: string) {
 
 export function productData(id: number) {
   const p = sqlite.prepare("SELECT * FROM products WHERE id=?").get(id) as any;
-  if (!p) return null;
+  return p ? shapeProduct(p) : null;
+}
+export function shapeProduct(p: any) {
   const variants = JSON.parse(p.variants).map(({ cost, rawTitle, sku, ...v }: any) => v);
   const related = (sqlite.prepare("SELECT * FROM products WHERE category=? AND id<>? AND available=1 ORDER BY (fabric=?) DESC, (audience=?) DESC, COALESCE(rmf_rank,999), id LIMIT 4").all(p.category, p.id, p.fabric, p.audience) as any[]).map(card);
   const choices = JSON.parse(p.choices || "[]").map((c: any) => ({ name: c.name, values: c.values.map(({ v, hex, addPrice }: any) => ({ v, hex, addPrice })) }));
@@ -94,7 +99,7 @@ export function productData(id: number) {
   const jogger = /jogger/i.test(p.title);
   const reviews = productReviews(p.id);
   const details = d ? { ...d, intro: d.intro.map(t), features: d.features.filter((f: string) => !(jogger && /straight[- ]leg/i.test(f))).map(t), care: d.care.map(t), charts: d.charts.map((c: any) => fixChart(c, range)) } : null;
-  return { ...card(p), ...(reviews.length ? { reviews } : {}), ...(p.id === LOGO_COPY_PRODUCT && logoCopyOn() ? { logoCopy: true } : {}), body: jogger ? t(p.body || "").replace(/[ ,]*straight[- ]leg(?: style)?/gi, "") : t(p.body || ""), images: JSON.parse(p.images) as string[], options: JSON.parse(p.options), variants, choices, details, related };
+  return { ...card(p), ...(reviews.length ? { reviews } : {}), ...(p.id === LOGO_COPY_PRODUCT && logoCopyOn() ? { logoCopy: true } : {}), ...(isOffDuty(p.id) ? { offDuty: offDutyInfo(p.id) } : {}), body: jogger ? t(p.body || "").replace(/[ ,]*straight[- ]leg(?: style)?/gi, "") : t(p.body || ""), images: JSON.parse(p.images) as string[], options: JSON.parse(p.options), variants, choices, details, related };
 }
 
 export const verification = () => ({ google: getSetting("google_verify", ""), bing: getSetting("bing_verify", "") });

@@ -153,6 +153,13 @@ export const COLLECTIONS: Collection[] = [
     intro: "Jackets and capes for barbers and stylists.",
     about: [{ h: "Choosing a jacket", p: "Look at the front closure, sleeve and collar in the title. Sleeveless styles leave your arms free. Collarless styles sit flatter under a cape or apron." }],
     faq: [TWO_X, SHIP], guides: ["scrub-fabric-guide"], related: ["aprons-chef-wear", "microfiber-scrubs"] },
+  { slug: "off-duty", base: { category: "Off-Duty" }, label: "Off-Duty", h1: "Off-Duty", title: "Off-Duty: Nurse Hoodies, Crewneck & Tees",
+    description: "Heavyweight hoodies, a crewneck and oversized tees for nurses and caregivers after clock-out. Gold VL monogram, printed for you when you order.",
+    intro: "Hoodies, a crewneck and oversized tees for the hours that are yours.",
+    about: [
+      { h: "Printed when you order", p: "Each piece is printed for you after you check out. The delivery estimate on the product page includes the time that takes." },
+      { h: "Check the measurements first", p: "Off-Duty has its own size charts, and they differ from our scrubs. Compare the chart with a hoodie or tee you already like. Returns work differently too; the terms are on each product page." },
+    ], faq: [SHIP], guides: [], related: ["scrub-sets", "scrub-jackets", "jogger-scrubs"] },
 ];
 export const collectionBySlug = (s: string) => COLLECTIONS.find((c) => c.slug === s);
 const FACETS = ["category", "audience", "fabric"] as const;

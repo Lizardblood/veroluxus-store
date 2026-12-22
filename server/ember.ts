@@ -6,6 +6,7 @@ import { sqlite, getSetting, setSetting } from "./db";
 import { parseOrder, getOrder, getOrderByNumber, updateOrder, addLog, notify, buildRmfCartUrl } from "./orders";
 import { listTickets, setTicketStatus } from "./support";
 import { productData } from "./storefront";
+import { type Part, partsOf, partLines, hasTap, isTap, orderStage } from "./parts";
 import { SITE_ORIGIN, CARE_EMAIL, productPath } from "@shared/seo";
 
 const sha = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
@@ -16,11 +17,12 @@ const iso = () => new Date().toISOString();
 export function emberOrder(o: any) {
   return {
     id: o.id, number: o.number, status: o.status, created_at: o.created_at, updated_at: o.updated_at, preview: o.payment_mode === "test",
-    items: o.items.map((l: any) => ({ product_id: l.productId, variant_id: l.variantId, product: l.title, options: l.variantTitle, color: l.attrs?.Color || null, size: l.attrs?.Size || null, qty: l.qty, unit_price: l.price, line_total: Math.round(l.price * l.qty * 100) / 100 })),
+    items: o.items.map((l: any) => ({ product_id: l.productId, variant_id: l.variantId, product: l.title, options: l.variantTitle, color: l.attrs?.Color || null, size: l.attrs?.Size || null, qty: l.qty, unit_price: l.price, line_total: Math.round(l.price * l.qty * 100) / 100, supplier: l.supplier || "RMF" })),
     totals: { subtotal: o.subtotal, shipping: o.shipping, total: o.total, refunded: refundedTotal(o), currency: "USD" },
     customer: { name: o.name, email: o.email, phone: o.phone || null },
     shipping_address: { name: o.name, address1: o.address1, address2: o.address2 || null, city: o.city, state: o.state, zip: o.zip, country: o.country || "US" },
     tracking: o.tracking ? { carrier: o.carrier, number: o.tracking } : null,
+    ...(hasTap(o) ? { shipments: partsOf(o).map((p) => ({ supplier: p.supplier, origin: p.origin, status: p.status, supplier_order_id: p.order_id, tracking: p.tracking ? { carrier: p.carrier, number: p.tracking } : null, items: partLines(o, p.key).map((l) => ({ product: l.title, options: l.variantTitle, qty: l.qty })) })) } : {}),
   };
 }
 const refundedTotal = (o: any) => o.log.reduce((m: number, l: any) => Math.max(m, Number(/^Refunded so far: \$([\d.]+)/.exec(l.msg)?.[1] || 0)), 0);
@@ -61,7 +63,55 @@ export function placeOrder(o: any, by: "owner" | "Ember", supplierOrder = "", no
   emitOrder("order.placed", placed, placed.number, { placed: { by, supplier: "RMF", supplier_order_id: supplierOrder || null } });
   return getOrder(o.id);
 }
-const supplierView = (o: any) => ["pending_payment", "cancelled"].includes(o.status) ? null : {
+
+// Orders with Off-Duty items: every supplier's part moves on its own, and the order follows the slowest one.
+type Moved = { order?: any; error?: string; unchanged?: boolean };
+function movePart(o: any, key: string, ch: Partial<Part>, msg: string) {
+  const parts = partsOf(o).map((p) => (p.key === key ? { ...p, ...ch } : p)), rmf = parts.find((p) => p.key === "RMF");
+  const last = ch.tracking ? { tracking: ch.tracking, carrier: ch.carrier } : {};
+  return updateOrder(o.id, { parts: JSON.stringify(parts), status: orderStage(parts), rmf_order: rmf ? rmf.order_id : null, ...last }, msg);
+}
+const partName = (p: Part) => (p.supplier === "RMF" ? "RMF" : `Tapstitch${p.origin === "INTL" ? " international" : ""}`);
+const open = (o: any) => !["pending_payment", "cancelled"].includes(o.status);
+export function placePart(o: any, key: string, by: "owner" | "Ember", num = "", note = ""): Moved {
+  const p = partsOf(o).find((x) => x.key === key)!;
+  if (!open(o)) return { error: `Only a paid order can be marked placed. This one is ${o.status}.` };
+  if (p.status !== "paid") {
+    if (num && p.order_id && num !== p.order_id) return { error: `Already placed as supplier order ${p.order_id}. Check with Dejuin: this may be a duplicate purchase.` };
+    if (num && !p.order_id) return { order: movePart(o, key, { order_id: num }, `Placed with supplier: ${partName(p)} order number #${num} added by ${by}`) };
+    return { order: o, unchanged: true };
+  }
+  const done = movePart(o, key, { status: "placed", order_id: num || null }, `Placed with supplier: ${partName(p)}${num ? ` #${num}` : ""} by ${by}`);
+  if (note) addLog(o.id, `${by} note: ${note}`);
+  emitOrder("order.placed", done, `${o.number}|${key}`, { placed: { by, supplier: p.supplier, origin: p.origin, supplier_order_id: num || null } });
+  return { order: getOrder(o.id) };
+}
+export async function shipPart(o: any, key: string, by: "owner" | "Ember", tracking: string, carrier: string): Promise<Moved> {
+  const p = partsOf(o).find((x) => x.key === key)!;
+  if (p.status === "shipped" && p.tracking === tracking && p.carrier === carrier) return { order: o, unchanged: true };
+  if (!open(o) || (p.status !== "placed" && p.status !== "shipped")) return { error: `Only a part that has been placed can be shipped. This one is ${open(o) ? p.status : o.status}.` };
+  const done = movePart(o, key, { status: "shipped", tracking, carrier }, `Shipped: ${carrier} ${tracking} (by ${by})`), all = partsOf(done);
+  emitOrder("order.shipped", done, `${o.number}|${carrier}|${tracking}`);
+  await notify("customer_shipped", { ...done, tracking, carrier, shipment: { items: partLines(done, key).map((l) => `${l.qty} × ${l.title} (${l.variantTitle})`).join("\n"), partial: all.length > 1, more: all.some((x) => x.status === "paid" || x.status === "placed") } });
+  return { order: getOrder(o.id) };
+}
+export function deliverPart(o: any, key: string, by: "owner" | "Ember"): Moved {
+  const p = partsOf(o).find((x) => x.key === key)!;
+  if (p.status === "delivered") return { order: o, unchanged: true };
+  if (!open(o) || p.status !== "shipped") return { error: `Only a shipped part can be marked delivered. This one is ${open(o) ? p.status : o.status}.` };
+  return { order: movePart(o, key, { status: "delivered" }, `Marked delivered: ${partLines(o, key).map((l) => l.title).join(", ")} (by ${by})`) };
+}
+/** The part a request means. Both fields are optional when they aren't needed to tell parts apart. */
+function pickPart(o: any, b: any): Part | string {
+  const all = partsOf(o), s = String(b?.supplier ?? "").trim().toUpperCase(), g = String(b?.origin ?? "").trim().toUpperCase();
+  const hit = all.filter((p) => (!s || p.supplier.toUpperCase() === s) && (!g || p.origin === g));
+  return hit.length === 1 ? hit[0] : `Say which part: ${all.map((p) => `{"supplier":"${p.supplier}"${p.supplier === "Tapstitch" ? `,"origin":"${p.origin}"` : ""}}`).join(" or ")}`;
+}
+const tapViews = (o: any) => partsOf(o).filter((p) => p.supplier === "Tapstitch").map((p) => ({
+  supplier: "Tapstitch", origin: p.origin, status: p.status, order_id: p.order_id,
+  items: partLines(o, p.key).map((l) => ({ product: l.title, design_ref: l.designRef, color: l.attrs.Color, size: l.attrs.Size, qty: l.qty, expected_cost: l.cost })),
+}));
+const supplierView = (o: any) => hasTap(o) && o.items.every(isTap) ? null : ["pending_payment", "cancelled"].includes(o.status) ? null : {
   supplier: "RMF", order_id: o.rmf_order || null, cart_url: o.rmf_cart_url || buildRmfCartUrl(o),
   embroidery: o.items.filter((l: any) => l.logo?.length).map((l: any) => ({ product: l.title, qty: l.qty, positions: l.logo })),
   checks_done: o.log.some((l: any) => /^Pre-check/.test(l.msg)), warnings: o.issues,
@@ -162,7 +212,7 @@ export function emberRoutes(app: Express, admin: (q: Request, r: Response, n: Ne
   // ----- Ember's API -----
   const A = "/api/ember/v1";
   app.use("/api/ember", ember);
-  app.get(`${A}/me`, (_q, r) => r.json({ name: "Ember", email: CARE_EMAIL, can: ["read orders", "read customers", "read products", "read events", "read messages", "mark placed", "mark shipped", "mark delivered", "add order notes", "open or close messages"], owner_only: ["cancellations", "refunds", "pricing", "settings", "publishing reviews"] }));
+  app.get(`${A}/me`, (_q, r) => r.json({ name: "Ember", email: CARE_EMAIL, can: ["read orders", "read customers", "read products", "read events", "read messages", "mark placed", "mark shipped", "mark delivered", "add order notes", "open or close messages", "edit Off-Duty drafts and photos", "confirm Off-Duty details", "pause Off-Duty items"], owner_only: ["cancellations", "refunds", "pricing", "settings", "publishing reviews", "publishing Off-Duty items"] }));
   app.get(`${A}/orders`, (q, r) => {
     const where: string[] = [], args: any = {};
     if (q.query.status) { where.push("status=@status"); args.status = String(q.query.status); }
@@ -178,13 +228,19 @@ export function emberRoutes(app: Express, admin: (q: Request, r: Response, n: Ne
     r.json({ orders: page.map(parseOrder).map(emberOrder), next_before_id: rows.length > limit ? page[page.length - 1].id : null });
   });
   const find = (q: Request, r: Response) => { const o = getOrderByNumber(String(q.params.number).toUpperCase()); if (!o) r.status(404).json({ message: "Order not found" }); return o; };
-  const detail = (o: any) => ({ order: { ...emberOrder(o), supplier_order: supplierView(o), activity: o.log.filter((l: any) => /^(Ember note|Placed with supplier)/.test(l.msg) || !/RMF|Pre-check|cost| from IP /i.test(l.msg)) } });
+  const detail = (o: any) => ({ order: { ...emberOrder(o), supplier_order: supplierView(o), ...(hasTap(o) && open(o) ? { tapstitch_orders: tapViews(o), checks_done: o.log.some((l: any) => /^Pre-check/.test(l.msg)), warnings: o.issues } : {}), activity: o.log.filter((l: any) => /^(Ember note|Placed with supplier)/.test(l.msg) || !/RMF|Pre-check|cost| from IP /i.test(l.msg)) } });
   app.get(`${A}/orders/:number`, (q, r) => { const o = find(q, r); if (o) r.json(detail(o)); });
   /** Ember has bought this order from the supplier. Safe to repeat; a missing supplier order number can be added by repeating. */
   app.post(`${A}/orders/:number/placed`, (q, r) => {
     const o = find(q, r); if (!o) return;
     const num = String(q.body?.supplier_order_id ?? "").replace(/^#/, "").trim(), note = String(q.body?.note ?? "").trim().slice(0, 1000);
-    if (String(q.body?.supplier ?? "").trim().toUpperCase() !== "RMF") return r.status(400).json({ message: "supplier must be RMF" });
+    const bad = num && !/^[A-Za-z0-9][A-Za-z0-9 _-]{0,59}$/.test(num);
+    if (hasTap(o) && !bad) {
+      const p = q.body?.supplier ? pickPart(o, q.body) : "supplier is required"; if (typeof p === "string") return r.status(400).json({ message: p });
+      const x = placePart(o, p.key, "Ember", num, note); if (x.error) return r.status(409).json({ message: x.error });
+      return r.json({ ...detail(x.order), ...(x.unchanged ? { unchanged: true } : {}) });
+    }
+    if (!hasTap(o) && String(q.body?.supplier ?? "").trim().toUpperCase() !== "RMF") return r.status(400).json({ message: "supplier must be RMF" });
     if (num && !/^[A-Za-z0-9][A-Za-z0-9 _-]{0,59}$/.test(num)) return r.status(400).json({ message: "supplier_order_id can use letters, numbers, spaces and dashes, up to 60 characters" });
     if (o.status === "paid") return r.json(detail(placeOrder(o, "Ember", num, note)));
     if (!["placed", "shipped", "delivered"].includes(o.status)) return r.status(409).json({ message: `Only a paid order can be marked placed. This one is ${o.status}.` });
@@ -197,6 +253,11 @@ export function emberRoutes(app: Express, admin: (q: Request, r: Response, n: Ne
     const tracking = String(q.body?.tracking || "").trim().toUpperCase(), carrier = CARRIERS.find((c) => c.toLowerCase() === String(q.body?.carrier || "").trim().toLowerCase());
     if (!/^[A-Z0-9][A-Z0-9 -]{6,38}[A-Z0-9]$/.test(tracking)) return r.status(400).json({ message: "A valid tracking number is required" });
     if (!carrier) return r.status(400).json({ message: `carrier must be one of ${CARRIERS.join(", ")}` });
+    if (hasTap(o)) {
+      const p = pickPart(o, q.body); if (typeof p === "string") return r.status(400).json({ message: p });
+      const x = await shipPart(o, p.key, "Ember", tracking, carrier); if (x.error) return r.status(409).json({ message: x.error });
+      return r.json({ ...detail(x.order), ...(x.unchanged ? { unchanged: true } : {}) });
+    }
     if (o.status === "shipped" && o.tracking === tracking && o.carrier === carrier) return r.json({ ...detail(o), unchanged: true }); // safe to retry
     if (o.status !== "placed" && o.status !== "shipped") return r.status(409).json({ message: `Only an order that has been placed can be shipped. This one is ${o.status}.` });
     o = updateOrder(o.id, { status: "shipped", tracking, carrier }, `Shipped: ${carrier} ${tracking} (by Ember)`);
@@ -206,6 +267,11 @@ export function emberRoutes(app: Express, admin: (q: Request, r: Response, n: Ne
   });
   app.post(`${A}/orders/:number/deliver`, (q, r) => {
     let o = find(q, r); if (!o) return;
+    if (hasTap(o)) {
+      const p = pickPart(o, q.body); if (typeof p === "string") return r.status(400).json({ message: p });
+      const x = deliverPart(o, p.key, "Ember"); if (x.error) return r.status(409).json({ message: x.error });
+      return r.json({ ...detail(x.order), ...(x.unchanged ? { unchanged: true } : {}) });
+    }
     if (o.status !== "delivered") {
       if (o.status !== "shipped") return r.status(409).json({ message: `Only a shipped order can be marked delivered. This one is ${o.status}.` });
       o = updateOrder(o.id, { status: "delivered" }, "Marked delivered (by Ember)");

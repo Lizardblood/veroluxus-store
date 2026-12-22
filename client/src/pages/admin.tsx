@@ -5,6 +5,8 @@ import { apiRequest } from "@/lib/queryClient";
 import { money, img } from "@/lib/store";
 import { Logo } from "@/components/brand";
 import { EmberCard, CommunityCard } from "@/components/admin-extras";
+import { OffDutyCard } from "@/components/admin-offduty";
+import { OrderParts } from "@/components/order-parts";
 import { useToast } from "@/hooks/use-toast";
 
 const API_BASE = "__PORT_5000__".startsWith("__") ? "" : "__PORT_5000__";
@@ -92,6 +94,7 @@ export default function Admin() {
         </div>
       </div>
       <EmberCard adminKey={key} adminFetch={adminFetch} />
+      <OffDutyCard adminKey={key} adminFetch={adminFetch} />
       <CommunityCard adminKey={key} adminFetch={adminFetch} />
       <MetaPixel adminKey={key} m={data.marketing} onSaved={refetch} />
       <SearchVisibility adminKey={key} />
@@ -163,7 +166,7 @@ function OrderRow({ o, act, busy }: any) {
           {o.items.map((l: any, i: number) => (
             <div key={i} className="flex gap-3 text-sm items-center">
               <img src={img(l.image, 120)} alt="" className="w-10 h-12 rounded bg-white object-contain" />
-              <div className="flex-1 min-w-0"><div className="line-clamp-1">{l.title}</div><div className="text-xs text-white/50">{l.variantTitle} · Qty {l.qty} · RMF {money(l.cost)}</div></div>
+              <div className="flex-1 min-w-0"><div className="line-clamp-1">{l.title}</div><div className="text-xs text-white/50">{l.variantTitle} · Qty {l.qty} · {l.supplier || "RMF"} {money(l.cost)}</div></div>
             </div>
           ))}
         </div>
@@ -173,7 +176,11 @@ function OrderRow({ o, act, busy }: any) {
           <div className="text-xs text-white/40 mt-1">{o.email}</div>
         </div>
       </div>
-      {o.status === "paid" && (
+      {o.parts && !["pending_payment", "cancelled"].includes(o.status) && (
+        <OrderParts busy={busy} cartUrl={o.rmf_cart_url} rows={o.parts.map((p: any) => ({ p, items: o.items.filter((l: any) => (l.supplier ? `Tapstitch-${l.origin}` : "RMF") === p.key).map((l: any) => ({ title: l.title, options: l.supplier ? l.rawVariant : l.variantTitle, qty: l.qty, design: l.designRef })) }))}
+          act={(p, action, b) => act({ action, part: p.key, rmfOrder: b.num, tracking: b.tracking, carrier: b.carrier })} />
+      )}
+      {!o.parts && o.status === "paid" && (
         <div className="mt-5 pt-4 border-t border-white/10 flex flex-col sm:flex-row gap-3 sm:items-center">
           <a href={o.rmf_cart_url} target="_blank" rel="noreferrer" className="gold-bg h-11 px-5 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2" data-testid={`button-place-rmf-${o.number}`}>1. Open prefilled RMF cart <ExternalLink size={15} /></a>
           <input value={rmf} onChange={(e) => setRmf(e.target.value)} placeholder="RMF order # (required)" data-testid={`input-rmf-order-${o.number}`} className="h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none shrink-0 sm:shrink sm:flex-1" />
@@ -181,20 +188,20 @@ function OrderRow({ o, act, busy }: any) {
           <button onClick={() => act({ action: "recheck" })} className="text-xs text-white/50 hover:text-white">Re-check stock</button>
         </div>
       )}
-      {o.status === "placed" && (
+      {!o.parts && o.status === "placed" && (
         <div className="mt-5 text-xs text-white/50 flex flex-wrap items-center gap-3">
           <span>RMF #{o.rmf_order || "—"} · {o.log.some((l: any) => /Drop-ship email sent/.test(l.msg)) ? "Drop-ship email sent to RMF" : o.log.some((l: any) => /^Placed with supplier.* by Ember$/.test(l.msg)) ? "Placed by Ember" : "Placed by you"}</span>
           <button onClick={() => act({ action: "rmf_email" })} disabled={busy || !o.rmf_order} title="Emails RMF the drop-ship instructions for this order" className="underline hover:text-white disabled:opacity-40 disabled:no-underline" data-testid={`button-rmf-email-${o.number}`}>Email RMF about this order</button>
         </div>
       )}
-      {o.status === "placed" && (
+      {!o.parts && o.status === "placed" && (
         <div className="mt-5 pt-4 border-t border-white/10 flex flex-col sm:flex-row gap-3">
           <select value={carrier} onChange={(e) => setCarrier(e.target.value)} className="h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm"><option>USPS</option><option>UPS</option><option>FedEx</option><option>DHL</option></select>
           <input value={trk} onChange={(e) => setTrk(e.target.value)} placeholder="Tracking number from RMF email" className="h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none shrink-0 sm:shrink sm:flex-1" data-testid={`input-tracking-${o.number}`} />
           <button onClick={() => act({ action: "shipped", tracking: trk, carrier })} disabled={busy || !trk} className="gold-bg h-11 px-5 rounded-full font-semibold text-sm disabled:opacity-40" data-testid={`button-mark-shipped-${o.number}`}>Mark shipped & email customer</button>
         </div>
       )}
-      {o.status === "shipped" && <div className="mt-4 text-sm text-white/60">{o.carrier} {o.tracking} <button onClick={() => act({ action: "delivered" })} className="ml-4 text-xs underline">Mark delivered</button></div>}
+      {!o.parts && o.status === "shipped" && <div className="mt-4 text-sm text-white/60">{o.carrier} {o.tracking} <button onClick={() => act({ action: "delivered" })} className="ml-4 text-xs underline">Mark delivered</button></div>}
       <details className="mt-3 text-xs text-white/40"><summary className="cursor-pointer">Activity</summary>{o.log.map((l: any, i: number) => <div key={i}>{new Date(l.at).toLocaleString()} — {l.msg}</div>)}</details>
     </div>
   );

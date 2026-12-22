@@ -8,6 +8,8 @@ import { configData, filterSql, productData, verification } from "./storefront";
 import { resolvePage } from "./pages";
 import { COLLECTIONS, SITE_NAME, SITE_ORIGIN, STATIC_META, HOME_META, productMeta, productPath, shopMeta, sizeName, tidyTitle } from "@shared/seo";
 import { GUIDES, guideMeta } from "@shared/guides";
+import { offDutyLive, offDutySold, offDutyReturns } from "./offduty";
+import { OFF_DUTY, returnsText } from "@shared/offduty";
 
 const HOST = new URL(SITE_ORIGIN).host;
 const live = () => !!process.env.RENDER && process.env.NODE_ENV === "production";
@@ -183,11 +185,11 @@ function llms() {
   const c = configData();
   const n = (sqlite.prepare("SELECT COUNT(*) c FROM products WHERE available=1").get() as any).c;
   return `# ${SITE_NAME}\n\n> US online store for medical scrubs, scrub sets, lab coats, scrub jackets, patient gowns and barber wear. ${n} styles, most in sizes XXS to 14X.\n\n` +
-    `- Shipping: United States only. $${c.shippingFee.toFixed(2)}, free on orders over $${c.freeShipOver}.\n- Returns: within 14 days of delivery, unworn with tags. Sizes 4X and up are made to order and final sale.\n- Prices are in US dollars. Products are general workwear, not certified protective equipment.\n\n` +
-    `## Collections\n\n${COLLECTIONS.map((k) => `- [${k.h1}](${SITE_ORIGIN}/collections/${k.slug}): ${k.description}`).join("\n")}\n\n## Guides\n\n${GUIDES.map((g) => `- [${g.h1}](${SITE_ORIGIN}/guides/${g.slug}): ${g.answer}`).join("\n")}\n\n` +
+    `- Shipping: United States only. $${c.shippingFee.toFixed(2)}, free on orders over $${c.freeShipOver}.\n- Returns: within 14 days of delivery, unworn with tags. Sizes 4X and up are made to order and final sale.${offDutySold() ? ` ${returnsText(offDutyReturns())}` : ""}\n- Prices are in US dollars. Products are general workwear, not certified protective equipment.\n\n` +
+    `## Collections\n\n${COLLECTIONS.filter((k) => k.slug !== "off-duty" || offDutyLive()).map((k) => `- [${k.h1}](${SITE_ORIGIN}/collections/${k.slug}): ${k.description}`).join("\n")}\n\n## Guides\n\n${GUIDES.map((g) => `- [${g.h1}](${SITE_ORIGIN}/guides/${g.slug}): ${g.answer}`).join("\n")}\n\n` +
     `## Policies\n\n- [Shipping and sizing](${SITE_ORIGIN}/policies)\n- [Returns](${SITE_ORIGIN}/returns)\n\n## Data\n\n- [Sitemap](${SITE_ORIGIN}/sitemap.xml)\n- [Product feed](${SITE_ORIGIN}/feeds/google.xml)\n`;
 }
-const GCAT = (p: any) => (/cap|bouffant/i.test(p.title) && p.category === "More" ? 5602 : ["Scrub Sets", "Tops", "Pants"].includes(p.category) ? 2928 : p.category === "Lab Coats" ? 2292 : p.category === "Patient Wear" ? 1898 : /steth/i.test(p.title) ? 4364 : /gait/i.test(p.title) ? 503006 : /chef coat/i.test(p.title) ? 2396 : /aneroid/i.test(p.title) ? 2496 : 2306);
+const GCAT = (p: any) => (p.category === OFF_DUTY ? 212 : /cap|bouffant/i.test(p.title) && p.category === "More" ? 5602 : ["Scrub Sets", "Tops", "Pants"].includes(p.category) ? 2928 : p.category === "Lab Coats" ? 2292 : p.category === "Patient Wear" ? 1898 : /steth/i.test(p.title) ? 4364 : /gait/i.test(p.title) ? 503006 : /chef coat/i.test(p.title) ? 2396 : /aneroid/i.test(p.title) ? 2496 : 2306);
 function feed() {
   const c = configData();
   const items = (sqlite.prepare("SELECT id FROM products WHERE available=1 AND img_ok=1 ORDER BY id").all() as any[]).map(({ id }) => {
@@ -197,7 +199,7 @@ function feed() {
     const desc = [intro || p.body, intro ? p.details?.features?.join(". ") : ""].filter(Boolean).join(" ").slice(0, 4500) || productMeta(p).description;
     const t = (k: string, val: string | number) => `<g:${k}>${x(String(val))}</g:${k}>`;
     return `<item>${t("id", p.id)}<title>${x(tidyTitle(p.title).slice(0, 150))}</title><description>${x(desc)}</description><link>${x(SITE_ORIGIN + productPath(p))}</link>${t("image_link", p.images[0])}${p.images.slice(1, 8).map((i) => t("additional_image_link", i)).join("")}` +
-      `${t("availability", "in_stock")}${t("price", `${p.price.toFixed(2)} USD`)}${t("condition", "new")}${t("identifier_exists", "no")}${logoPlacements(p.category).length ? t("brand", "Veroluxus") : ""}${t("google_product_category", GCAT(p))}${t("product_type", p.category)}` +
+      `${t("availability", "in_stock")}${t("price", `${p.price.toFixed(2)} USD`)}${t("condition", "new")}${t("identifier_exists", "no")}${logoPlacements(p.category).length || p.category === OFF_DUTY ? t("brand", "Veroluxus") : ""}${t("google_product_category", GCAT(p))}${t("product_type", p.category)}` +
       `${t("age_group", p.audience === "Kids" ? "kids" : "adult")}${t("gender", p.audience === "Women" ? "female" : "unisex")}${colors.length ? t("color", colors.slice(0, 3).join("/")) : p.fabric === "Printed" ? t("color", "Multicolor") : ""}${sizes.length ? t("size", sizes.length > 1 ? `${sizes[0]}-${sizes[sizes.length - 1]}`.slice(0, 100) : sizes[0].slice(0, 100)) : ""}` +
       `<g:shipping>${t("country", "US")}${t("price", `${(p.price >= c.freeShipOver ? 0 : c.shippingFee).toFixed(2)} USD`)}</g:shipping></item>`;
   });

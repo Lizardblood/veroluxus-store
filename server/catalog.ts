@@ -1,5 +1,6 @@
 import { sqlite, getSetting, setSetting } from "./db";
 import { parseGpo, buildChoices, parseBody, type Gpo } from "./rmfdata";
+import { OD_MIN, OD_MAX } from "@shared/offduty"; // Off-Duty items have their own prices and stock; the RMF sync leaves them alone
 
 export const RMF = "https://rmfscrubs.com";
 export const DROPSHIP_VARIANT = 50594647933210; // "Drop Ship Service Charge Per Order" $2
@@ -193,7 +194,7 @@ function ingest(products: any[], best: any[], fresh: any[], source: string, gpo:
     for (const r of kept) seen.push(r.id);
     tx(kept);
     // Anything RMF removed is marked unavailable (kept for order history)
-    if (seen.length > 100) sqlite.prepare(`UPDATE products SET available=0 WHERE synced_at <> ?`).run(now);
+    if (seen.length > 100) sqlite.prepare(`UPDATE products SET available=0 WHERE synced_at <> ? AND id NOT BETWEEN ${OD_MIN} AND ${OD_MAX}`).run(now);
     const result = { at: now, count: kept.length, duplicatesRemoved: rows.length - kept.length, bestSellers: best.length, ms: Date.now() - started, source };
     setSetting("last_sync", JSON.stringify(result));
     bumpCatalog();
@@ -226,7 +227,7 @@ function dedupe(rows: any[]) {
 
 // Reprice all products after a pricing change without refetching
 export function repriceAll() {
-  const rows = sqlite.prepare("SELECT id, variants, category FROM products").all() as any[];
+  const rows = sqlite.prepare(`SELECT id, variants, category FROM products WHERE id NOT BETWEEN ${OD_MIN} AND ${OD_MAX}`).all() as any[];
   const upd = sqlite.prepare("UPDATE products SET variants=?, min_price=? WHERE id=?");
   sqlite.transaction(() => {
     for (const r of rows) {

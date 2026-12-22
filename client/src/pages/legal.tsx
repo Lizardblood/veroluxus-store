@@ -1,3 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
+import { returnsText } from "@shared/offduty";
+import type { Config } from "@/lib/store";
 import { Link } from "wouter";
 import { useEffect, useState } from "react";
 import { adsOptedOut, setAdsOptOut } from "@/lib/pixel";
@@ -34,6 +37,7 @@ const UL = ({ items }: { items: React.ReactNode[] }) => <ul className="list-disc
 const Contact = () => <>tap <b className="text-white/85">Need help?</b> on any page to chat with us, use our <Link href="/contact" className="underline hover:text-white">contact form</Link>, email <a href={`mailto:${CARE_EMAIL}`} className="underline hover:text-white break-all">{CARE_EMAIL}</a>, or reply to any order email from Veroluxus</>;
 
 export function Returns() {
+  const { data: cfg } = useQuery<Config>({ queryKey: ["/api/config"] });
   return (
     <Doc path="/returns" testid="page-returns" title="Return & Refund Policy" intro="We want you to love how your scrubs fit and feel. If something isn't right, you can return eligible items within 14 days of delivery.">
       <div className="rounded-2xl ring-1 ring-[#E3B651]/30 bg-[#E3B651]/[0.05] p-5 grid sm:grid-cols-3 gap-4 text-[13px]">
@@ -69,6 +73,9 @@ export function Returns() {
       <S h="8. Lost or late packages">
         <p>If tracking shows delivered but you can't find your package, check with neighbors and your building's mail area, then contact us within 7 days. We'll open a claim with the carrier. We're responsible for packages until the carrier marks them delivered to the address you provided. Please double-check your address at checkout; we can't be responsible for orders shipped to an address you entered incorrectly.</p>
       </S>
+      {cfg?.offDuty && <S h="9. Off-Duty hoodies, crewnecks and tees">
+        <p>{returnsText(cfg.offDuty.returns)} This section replaces sections 1 to 6 for Off-Duty items.</p>
+      </S>}
       <S h="10. Chargebacks">
         <p>Please contact us first. We resolve almost every issue faster than a bank dispute. If you file a chargeback for an order, the items must be returned under this policy, and we may share your order, delivery and communication records with the payment processor.</p>
       </S>

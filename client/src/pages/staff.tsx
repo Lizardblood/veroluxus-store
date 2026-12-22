@@ -1,3 +1,4 @@
+import { OrderParts } from "@/components/order-parts";
 /** Staff sign-in: orders, tracking and messages only. No costs, pricing, refunds or settings. */
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -70,9 +71,13 @@ function Row({ o, act, busy }: any) {
         <ul className="space-y-1">{o.items.map((l: any, i: number) => <li key={i}>{l.qty} × {l.product} <span className="text-white/50">({l.options})</span></li>)}</ul>
         <div className="sm:w-60">{a.name}<br />{a.address1}{a.address2 ? `, ${a.address2}` : ""}<br />{a.city}, {a.state} {a.zip}<br /><span className="text-white/50 break-all">{o.customer.email}</span></div>
       </div>
-      {o.status === "paid" && <form onSubmit={(e) => { e.preventDefault(); act("/placed", { supplier: "RMF", supplier_order_id: n }); }} className="flex flex-col sm:flex-row gap-2 mt-4"><input aria-label="Supplier order number" value={n} onChange={(e) => setN(e.target.value)} placeholder="Supplier order number (optional)" className={`${input} sm:flex-1`} data-testid="input-staff-supplier" /><button disabled={busy} className={`${btn} gold-bg`} data-testid="button-staff-placed">Mark placed</button></form>}
-      {o.status === "placed" && <form onSubmit={(e) => { e.preventDefault(); act("/ship", { tracking: t, carrier: c }); }} className="flex flex-col sm:flex-row gap-2 mt-4"><select aria-label="Carrier" value={c} onChange={(e) => setC(e.target.value)} className={`${input} [&>option]:bg-[#15111C]`}>{["USPS", "UPS", "FedEx", "DHL"].map((x) => <option key={x}>{x}</option>)}</select><input required aria-label="Tracking number" value={t} onChange={(e) => setT(e.target.value)} placeholder="Tracking number" className={`${input} sm:flex-1`} /><button disabled={busy} className={`${btn} gold-bg`}>Mark shipped and email customer</button></form>}
-      {o.status === "shipped" && <p className="mt-3 text-white/70">{o.tracking?.carrier} {o.tracking?.number} <button disabled={busy} onClick={() => act("/deliver", {})} className="ml-3 underline underline-offset-4">Mark delivered</button></p>}
+      {o.shipments && !["pending_payment", "cancelled"].includes(o.status) && (
+        <OrderParts busy={busy} rows={o.shipments.map((p: any) => ({ p: { ...p, key: p.supplier + p.origin, order_id: p.supplier_order_id, tracking: p.tracking?.number, carrier: p.tracking?.carrier }, items: p.items.map((l: any) => ({ title: l.product, options: l.options, qty: l.qty })) }))}
+          act={(p, action, b) => act({ placed: "/placed", shipped: "/ship", delivered: "/deliver" }[action], { supplier: p.supplier, origin: p.origin, ...(action === "placed" ? { supplier_order_id: b.num } : b) })} />
+      )}
+      {!o.shipments && o.status === "paid" && <form onSubmit={(e) => { e.preventDefault(); act("/placed", { supplier: "RMF", supplier_order_id: n }); }} className="flex flex-col sm:flex-row gap-2 mt-4"><input aria-label="Supplier order number" value={n} onChange={(e) => setN(e.target.value)} placeholder="Supplier order number (optional)" className={`${input} sm:flex-1`} data-testid="input-staff-supplier" /><button disabled={busy} className={`${btn} gold-bg`} data-testid="button-staff-placed">Mark placed</button></form>}
+      {!o.shipments && o.status === "placed" && <form onSubmit={(e) => { e.preventDefault(); act("/ship", { tracking: t, carrier: c }); }} className="flex flex-col sm:flex-row gap-2 mt-4"><select aria-label="Carrier" value={c} onChange={(e) => setC(e.target.value)} className={`${input} [&>option]:bg-[#15111C]`}>{["USPS", "UPS", "FedEx", "DHL"].map((x) => <option key={x}>{x}</option>)}</select><input required aria-label="Tracking number" value={t} onChange={(e) => setT(e.target.value)} placeholder="Tracking number" className={`${input} sm:flex-1`} /><button disabled={busy} className={`${btn} gold-bg`}>Mark shipped and email customer</button></form>}
+      {!o.shipments && o.status === "shipped" && <p className="mt-3 text-white/70">{o.tracking?.carrier} {o.tracking?.number} <button disabled={busy} onClick={() => act("/deliver", {})} className="ml-3 underline underline-offset-4">Mark delivered</button></p>}
     </div>
   );
 }

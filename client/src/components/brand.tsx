@@ -1,9 +1,10 @@
 import { Link, useLocation } from "wouter";
 import { ShoppingBag, Search, Menu, X, Truck, ShieldCheck, RotateCcw, Ruler } from "lucide-react";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { EmailSignup } from "@/pages/contact";
 import { productPath, collectionBySlug } from "@shared/seo";
-import { useCart, money, img, type Card } from "@/lib/store";
+import { useCart, money, img, type Card, type Config } from "@/lib/store";
 
 /** VL monogram + wordmark, vector: crisp at any size. */
 export function Logo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
@@ -38,8 +39,9 @@ export function Heartbeat({ className = "" }: { className?: string }) {
 export function Header() {
   const { count, setOpen } = useCart();
   const [menu, setMenu] = useState(false);
+  const { data: cfg } = useQuery<Config>({ queryKey: ["/api/config"] });
   const nav = [
-    ["Shop all", "/shop"], ["Scrub sets", "/collections/scrub-sets"], ["Women", "/collections/womens-scrubs"], ["Lab coats", "/collections/lab-coats"], ["Plus size", "/collections/plus-size-scrubs"], ["Guides", "/guides"], ["Track order", "/track"],
+    ["Shop all", "/shop"], ["Scrub sets", "/collections/scrub-sets"], ["Women", "/collections/womens-scrubs"], ["Lab coats", "/collections/lab-coats"], ["Plus size", "/collections/plus-size-scrubs"], ...(cfg?.offDuty?.live ? [["Off-Duty", "/collections/off-duty"]] : []), ["Guides", "/guides"], ["Track order", "/track"],
   ];
   return (
     <header className="sticky top-0 z-40 bg-[#07050B]/90 backdrop-blur border-b border-white/5">
@@ -111,6 +113,7 @@ export function TrustBar() {
 }
 
 export function Footer() {
+  const { data: cfg } = useQuery<Config>({ queryKey: ["/api/config"] });
   const [loc] = useLocation();
   return (
     <footer className="mt-24 border-t border-white/5 bg-[#06040A]">
@@ -123,7 +126,7 @@ export function Footer() {
         </div>
         <div className="text-sm space-y-2.5">
           <div className="font-display text-[#E3B651] text-xs tracking-[0.2em] mb-3">SHOP</div>
-          {["scrub-sets", "scrub-tops", "scrub-pants", "scrub-jackets", "lab-coats", "jogger-scrubs", "plus-size-scrubs"].map((x) => collectionBySlug(x)!).map((c) => <Link key={c.slug} href={`/collections/${c.slug}`} className="block text-white/65 hover:text-white">{c.label}</Link>)}
+          {["scrub-sets", "scrub-tops", "scrub-pants", "scrub-jackets", "lab-coats", "jogger-scrubs", "plus-size-scrubs", ...(cfg?.offDuty?.live ? ["off-duty"] : [])].map((x) => collectionBySlug(x)!).map((c) => <Link key={c.slug} href={`/collections/${c.slug}`} className="block text-white/65 hover:text-white">{c.label}</Link>)}
         </div>
         <div className="text-sm space-y-2.5">
           <div className="font-display text-[#E3B651] text-xs tracking-[0.2em] mb-3">BROWSE</div>

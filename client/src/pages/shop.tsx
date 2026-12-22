@@ -3,7 +3,7 @@ import { Link, useLocation, useSearch, useParams } from "wouter";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { track, fbIds, adsOptedOut } from "@/lib/pixel";
 import { createPortal } from "react-dom";
-import { ArrowRight, Sparkles, Minus, Plus, X, Check, Lock, Package, Truck, CircleCheck, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight, Sparkles, Minus, Plus, X, Check, Lock, Package, Truck, CircleCheck, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useCart, money, img, type Card, type Config } from "@/lib/store";
 import { ProductCard, ProductSkeletons, TrustBar, Heartbeat, Logo } from "@/components/brand";
@@ -16,6 +16,7 @@ import { Reviews, ReviewOrder, type Review } from "@/components/reviews";
 import NotFound from "@/pages/not-found";
 import { HOME_META, STATIC_META, collectionBySlug, collectionFor, paramsOf, prettySize, productMeta, productsQs, shopHref, shopMeta, sizeName, sizeRange } from "@shared/seo";
 import { guideBySlug } from "@shared/guides";
+import { isOffDuty, returnsShort } from "@shared/offduty";
 
 const wrap = "max-w-7xl mx-auto px-4 sm:px-6";
 const goldBtn = "gold-bg font-semibold rounded-full px-7 h-12 inline-flex items-center justify-center gap-2 hover:brightness-110 transition disabled:opacity-50";
@@ -35,7 +36,7 @@ function SectionHead({ kicker, title, href }: { kicker: string; title: string; h
 
 // ---------------- Home ----------------
 export function Home() {
-  const { data } = useQuery<{ reviews?: Review[]; trending: Card[]; fresh: Card[]; total: number; categories: { name: string; count: number; from: number; image: string }[] }>({ queryKey: ["/api/home"] });
+  const { data } = useQuery<{ reviews?: Review[]; offDuty?: Card[]; trending: Card[]; fresh: Card[]; total: number; categories: { name: string; count: number; from: number; image: string }[] }>({ queryKey: ["/api/home"] });
   useMeta(HOME_META);
   return (
     <div>
@@ -71,6 +72,13 @@ export function Home() {
           {data ? data.trending.slice(0, 8).map((p) => <ProductCard key={p.id} p={p} />) : <ProductSkeletons />}
         </div>
       </section>
+
+      {data?.offDuty && (
+        <section className={`${wrap} pt-20`} data-testid="section-off-duty">
+          <SectionHead kicker="Off-Duty" title="For after clock-out" href="/collections/off-duty" />
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8">{data.offDuty.slice(0, 4).map((p) => <ProductCard key={p.id} p={p} />)}</div>
+        </section>
+      )}
 
       <section className={`${wrap} pt-20`}>
         <SectionHead kicker="Find your fit" title="Shop by category" />
@@ -199,7 +207,7 @@ export function Shop({ slug }: { slug?: string }) {
 // ---------------- Product ----------------
 type ChoiceVal = { v: string; hex?: string; addPrice: number };
 type Details = { intro: string[]; features: string[]; charts: { head: string[]; rows: string[][] }[]; care: string[] };
-type Detail = Card & { reviews?: Review[]; logoCopy?: boolean; body: string; images: string[]; options: { name: string; values: string[] }[]; variants: { id: number; options: string[]; price: number; available: boolean }[]; choices: { name: string; values: ChoiceVal[] }[]; details: Details | null; related: Card[] };
+type Detail = Card & { reviews?: Review[]; offDuty?: { delivery: string; returns: string }; logoCopy?: boolean; body: string; images: string[]; options: { name: string; values: string[] }[]; variants: { id: number; options: string[]; price: number; available: boolean }[]; choices: { name: string; values: ChoiceVal[] }[]; details: Details | null; related: Card[] };
 
 /** Swipeable gallery: native scroll-snap (touch/trackpad swipe), arrows, dots, thumbnails, fullscreen view. */
 function Gallery({ images, title }: { images: string[]; title: string }) {
@@ -277,7 +285,7 @@ function Gallery({ images, title }: { images: string[]; title: string }) {
   );
 }
 
-function ProductDetails({ d, fallback, sizes = [] }: { d: Details | null; fallback: string; sizes?: string[] }) {
+function ProductDetails({ d, fallback, sizes = [], garment }: { d: Details | null; fallback: string; sizes?: string[]; garment?: boolean }) {
   const [unit, setUnit] = useState(0);
   if (!d || (!d.intro.length && !d.features.length && !d.charts.length && !d.care.length)) {
     return fallback ? <div className="mt-8"><div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-3">DETAILS</div><p className="text-sm text-white/65 leading-relaxed">{fallback.slice(0, 900)}</p></div> : null;
@@ -304,7 +312,7 @@ function ProductDetails({ d, fallback, sizes = [] }: { d: Details | null; fallba
               <tbody>{chart.rows.map((r, ri) => <tr key={ri} className="border-t border-white/[0.06] odd:bg-white/[0.015]">{r.map((c, ci) => <td key={ci} className={`px-3.5 py-2 ${ci === 0 ? "font-semibold text-[#F4D47C] sticky left-0 bg-[#0D0A12]" : "text-center text-white/70"}`}>{c}</td>)}</tr>)}</tbody>
             </table>
           </div>
-          <p className="text-xs text-white/45 mt-2">Body measurements. Between sizes? We recommend sizing up.{sizes.some((s) => /^1[34]X/.test(s)) && !chart.rows.some((r) => /^1[34]X/.test(sizeName(r[0]))) ? " The chart stops at 12X. For 13X or 14X, send us your chest and hip measurements before you order so we can confirm the fit." : ""}</p>
+          <p className="text-xs text-white/45 mt-2">{garment ? "These are measurements of the garment laid flat, not your body. Compare them with one you already own." : "Body measurements. Between sizes? We recommend sizing up."}{sizes.some((s) => /^1[34]X/.test(s)) && !chart.rows.some((r) => /^1[34]X/.test(sizeName(r[0]))) ? " The chart stops at 12X. For 13X or 14X, send us your chest and hip measurements before you order so we can confirm the fit." : ""}</p>
         </div>
       )}
       {d.care.length > 0 && (
@@ -314,10 +322,12 @@ function ProductDetails({ d, fallback, sizes = [] }: { d: Details | null; fallba
   );
 }
 
-export function Product({ id }: { id: string }) {
-  const { data, isLoading } = useQuery<Detail>({ queryKey: ["/api/products", id] });
+/** `preview`: a private look at an unpublished item. It can't be bought and sends nothing to ad tracking. */
+export function Product({ id, preview }: { id: string; preview?: boolean }) {
+  const k = new URLSearchParams(useSearch()).get("k") || "";
+  const { data, isLoading } = useQuery<Detail>({ queryKey: preview ? ["/api/offduty/preview", id, k] : ["/api/products", id], ...(preview ? { queryFn: async () => (await apiRequest("GET", `/api/offduty/preview/${id}?k=${encodeURIComponent(k)}`)).json() } : {}) });
   const { data: cfg } = useQuery<Config>({ queryKey: ["/api/config"] });
-  useMeta(data && productMeta(data));
+  useMeta(preview ? undefined : data && productMeta(data));
   const cart = useCart();
   const { toast } = useToast();
   const [picked, setSel] = useState<string[]>([]);
@@ -326,7 +336,7 @@ export function Product({ id }: { id: string }) {
   const [missing, setMissing] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
   useEffect(() => {
-    if (data) track("ViewContent", { content_ids: [String(data.id)], content_type: "product", content_name: data.title, content_category: data.category, value: data.price, currency: "USD" });
+    if (data && !preview) track("ViewContent", { content_ids: [String(data.id)], content_type: "product", content_name: data.title, content_category: data.category, value: data.price, currency: "USD" });
   }, [data?.id]);
   const variant = useMemo(() => data?.variants.find((v) => v.options.every((o, i) => o === sel[i])), [data, sel]);
   if (!isLoading && !data) return <NotFound />;
@@ -345,6 +355,7 @@ export function Product({ id }: { id: string }) {
   };
   return (
     <div className={`${wrap} pt-8`}>
+      {preview && <p className="mb-5 rounded-xl ring-1 ring-[#E3B651]/50 bg-[#E3B651]/[0.07] px-4 py-3 text-sm" data-testid="text-preview">Private preview. Customers can't see this page yet, and it can't be ordered.</p>}
       <div className="text-xs text-white/45 mb-5"><Link href="/" className="hover:text-white">Home</Link> / <Link href="/shop" className="hover:text-white">Shop</Link> / <Link href={shopHref({ category: data.category })} className="hover:text-white">{collectionFor("category", data.category)?.h1 || data.category}</Link></div>
       <div className="grid grid-cols-1 md:grid-cols-[1.05fr_1fr] gap-8 lg:gap-14">
         <div className="md:sticky md:top-28 self-start -mx-4 sm:mx-0 px-4 sm:px-0"><Gallery images={data.images} title={data.title} /></div>
@@ -414,17 +425,18 @@ export function Product({ id }: { id: string }) {
               <span className="w-6 text-center text-sm" data-testid="text-qty">{qty}</span>
               <button onClick={() => setQty(Math.min(50, qty + 1))} className="w-11 h-full grid place-items-center" aria-label="Increase" data-testid="button-qty-plus"><Plus size={16} /></button>
             </div>
-            <button disabled={!variant?.available} onClick={addToBag} className={`${goldBtn} flex-1`} data-testid="button-add-to-cart">
+            <button disabled={!variant?.available || preview} onClick={addToBag} className={`${goldBtn} flex-1`} data-testid="button-add-to-cart">
               {!variant?.available ? "Sold out" : choices.some((c) => !attrs[c.name]) ? `Select ${choices.filter((c) => !attrs[c.name]).map((c) => c.name.toLowerCase()).join(" & ")}` : `Add to bag · ${money(unitPrice * qty)}`}
             </button>
           </div>
           {data.logoCopy && <p className="mt-7 text-sm text-white/80 leading-relaxed" data-testid="text-logo-copy"><b className="text-white">Finished with the Veroluxus logo.</b> Embroidered at the left chest, with our monogram stitched on the pants.</p>}
           <ul className="mt-7 space-y-2.5 text-sm text-white/70">
-            <li className="flex gap-2.5"><Truck size={17} className="text-[#E3B651] shrink-0" /> Ships from our US partner in 3–7 business days</li>
+            <li className="flex gap-2.5"><Truck size={17} className="text-[#E3B651] shrink-0" /> {data.offDuty?.delivery || "Ships from our US partner in 3–7 business days"}</li>
             <li className="flex gap-2.5"><Lock size={17} className="text-[#E3B651] shrink-0" /> Secure, encrypted checkout</li>
             <li className="flex gap-2.5"><Package size={17} className="text-[#E3B651] shrink-0" /> Tracking emailed as soon as it ships</li>
+            {data.offDuty && <li className="flex gap-2.5" data-testid="text-offduty-returns"><RotateCcw size={17} className="text-[#E3B651] shrink-0" /><span>{data.offDuty.returns}. <Link href="/returns" className="underline hover:text-white">Returns</Link></span></li>}
           </ul>
-          <ProductDetails sizes={(choices.find((c) => c.name === "Size")?.values || []).map((v) => sizeName(v.v))} d={data.details} fallback={data.body} />
+          <ProductDetails sizes={(choices.find((c) => c.name === "Size")?.values || []).map((v) => sizeName(v.v))} d={data.details} fallback={data.body} garment={!!data.offDuty} />
         </div>
       </div>
       <Reviews list={data.reviews} />
@@ -578,6 +590,7 @@ export function Checkout() {
             <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); if (e.target.checked) setErr((x) => { const { agree: _, ...rest } = x; return rest; }); }} className="mt-0.5 w-[18px] h-[18px] shrink-0 accent-[#E3B651]" data-testid="checkbox-agree" />
             <span>I agree to the <Link href="/terms" className="underline text-white/85 hover:text-[#F4D47C]">Terms of Use</Link> and <Link href="/returns" className="underline text-white/85 hover:text-[#F4D47C]">Return Policy</Link>, including that sizes 4X and up are final sale.</span>
           </label>
+          {cart.lines.some((l) => isOffDuty(l.productId)) && <p className="mt-2.5 pl-[30px] text-[12.5px] text-white/65 leading-snug" data-testid="text-offduty-terms">Off-Duty items: {returnsShort(cfg?.offDuty?.returns)}. Delivery times are on each product page. Packages may arrive separately.</p>}
           {err.agree && <span className="text-xs text-red-400 mt-1.5 block" data-testid="text-agree-error">{err.agree}</span>}
           <button type="submit" disabled={pay.isPending || !quote} className={`${goldBtn} w-full mt-4`} data-testid="button-place-order">{pay.isPending ? "Processing…" : cfg?.livepayments ? <>Continue to secure payment <Lock size={15} /></> : <>Place preview order <Lock size={15} /></>}</button>
           <p className="text-[11px] text-white/40 text-center mt-3">Payments processed securely by Stripe. We never see your card number.</p>
@@ -630,7 +643,13 @@ export function OrderStatus() {
           ))}
         </div>
       )}
-      {data.tracking && <div className="mt-8 rounded-xl bg-white/5 ring-1 ring-white/10 p-4 text-sm"><span className="text-white/60">Tracking ({data.carrier}):</span> <b data-testid="text-tracking">{data.tracking}</b></div>}
+      {data.shipments && data.status !== "pending_payment" && data.status !== "cancelled" ? data.shipments.map((s: any, i: number) => (
+        <div key={i} className="mt-4 first-of-type:mt-8 rounded-xl bg-white/5 ring-1 ring-white/10 p-4 text-sm" data-testid={`shipment-${i}`}>
+          <div className="flex justify-between gap-3"><b>{data.shipments.length > 1 ? `Package ${i + 1} of ${data.shipments.length}` : "Your package"}</b><span className="text-[#E3B651]">{STEPS.find(([x]) => x === s.status)?.[1]}</span></div>
+          <p className="text-white/65 mt-1.5">{s.items.map((l: any) => `${l.qty} × ${l.title}`).join(", ")}</p>
+          {s.tracking && <p className="mt-1.5"><span className="text-white/60">Tracking ({s.carrier}):</span> <b className="break-all">{s.tracking}</b></p>}
+        </div>
+      )) : data.tracking && <div className="mt-8 rounded-xl bg-white/5 ring-1 ring-white/10 p-4 text-sm"><span className="text-white/60">Tracking ({data.carrier}):</span> <b data-testid="text-tracking">{data.tracking}</b></div>}
       <div className="mt-8 rounded-2xl bg-[#0B0812] ring-1 ring-white/10 p-6">
         {data.items.map((l: any, i: number) => (
           <div key={i} className="flex gap-3 text-sm py-2.5">
@@ -643,7 +662,7 @@ export function OrderStatus() {
         <div className="flex justify-between font-semibold"><span>Total</span><span className="text-[#E3B651]">{money(data.total)}</span></div>
       </div>
       <ReviewOrder data={data} email={email} />
-      <p className="text-sm text-white/55 text-center mt-6">We'll email you tracking as soon as your order ships, usually within 3–7 business days.</p>
+      <p className="text-sm text-white/55 text-center mt-6">{data.shipments ? <>We'll email tracking for each package as it ships.{Array.from(new Set<string>(data.items.map((l: any) => l.delivery ? `${data.items.filter((x: any) => x.delivery === l.delivery).map((x: any) => x.title).join(", ")}: ${l.delivery[0].toLowerCase() + l.delivery.slice(1)}.` : "Scrubs usually ship within 3–7 business days."))).map((t) => <span key={t} className="block mt-1">{t}</span>)}</> : "We'll email you tracking as soon as your order ships, usually within 3–7 business days."}</p>
       <div className="text-center mt-6"><Link href="/shop" className={ghostBtn}>Continue shopping</Link></div>
     </div>
   );
@@ -668,14 +687,15 @@ export function Track() {
 
 export function Policies() {
   useMeta(STATIC_META["/policies"]);
+  const { data: cfg } = useQuery<Config>({ queryKey: ["/api/config"] });
   return (
     <div className={`${wrap} py-14 max-w-3xl`}>
       <Logo />
       <h1 className="font-display text-2xl gold-text mt-8">Shipping & sizing</h1>
       <div className="space-y-6 mt-6 text-sm text-white/70 leading-relaxed">
-        <div><h2 className="font-semibold text-white mb-1">Shipping</h2><p>Orders ship from our US fulfillment partner and usually arrive within 3–7 business days after dispatch. Shipping is free on orders over $75. Tracking is emailed as soon as your package leaves the warehouse.</p></div>
+        <div><h2 className="font-semibold text-white mb-1">Shipping</h2><p>Orders ship from our US fulfillment partner and usually arrive within 3–7 business days after dispatch. Shipping is free on orders over $75. Tracking is emailed as soon as your package leaves the warehouse.{cfg?.offDuty && " Off-Duty hoodies, crewnecks and tees are printed after you order and ship separately; each product page has its own delivery estimate."}</p></div>
         <div><h2 className="font-semibold text-white mb-1">Sizing</h2><p>Most styles run in standard US scrub sizing from XXS to 14X; a few stop earlier. We write extended sizes as 2X, 3X and so on, which is the same as 2XL and 3XL. Unisex styles fit relaxed; women's styles are tailored through the waist. Between sizes? Size up for stretch-free poplin. Our <Link href="/guides/scrub-size-guide" className="underline hover:text-white">size guide</Link> has measurements up to 12X. For 13X or 14X, send us your measurements in chat first.</p></div>
-        <div><h2 className="font-semibold text-white mb-1">Returns & exchanges</h2><p>Unworn, unwashed items with tags can be returned or exchanged within 14 days of delivery. Extended sizes 4X and up are made to order and final sale. <Link href="/returns" className="underline hover:text-white">Read the full Return & Refund Policy</Link>.</p></div>
+        <div><h2 className="font-semibold text-white mb-1">Returns & exchanges</h2><p>Unworn, unwashed items with tags can be returned or exchanged within 14 days of delivery. Extended sizes 4X and up are made to order and final sale. <Link href="/returns" className="underline hover:text-white">Read the full Return & Refund Policy</Link>.{cfg?.offDuty && " Off-Duty items have their own terms there."}</p></div>
         <div><h2 className="font-semibold text-white mb-1">Questions</h2><p>Tap <b className="text-white/85">Need help?</b> on any page for instant answers, or reply to your order confirmation email and our team will help with sizing, order changes and delivery questions.</p></div>
       </div>
     </div>
