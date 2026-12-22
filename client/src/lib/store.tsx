@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 export type CartLine = { key: string; productId: number; variantId: number; attrs?: Record<string, string>; title: string; variantTitle: string; image: string; price: number; qty: number };
 type Ctx = {
@@ -6,11 +6,16 @@ type Ctx = {
   add: (l: CartLine) => void; setQty: (key: string, qty: number) => void; clear: () => void;
   count: number; subtotal: number;
 };
+const BAG = "vx_bag";
 const CartCtx = createContext<Ctx>(null as any);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [open, setOpen] = useState(false);
+  // The bag is saved in this browser, so reloading or returning from payment doesn't empty it.
+  const loaded = useRef(false);
+  useEffect(() => { try { const s = JSON.parse(localStorage.getItem(BAG) || "[]"); if (Array.isArray(s) && s.length) setLines((p) => (p.length ? p : s.filter((l) => l?.key && l.productId && l.qty > 0 && typeof l.price === "number"))); } catch {} }, []);
+  useEffect(() => { if (!loaded.current) { loaded.current = true; return; } try { localStorage.setItem(BAG, JSON.stringify(lines)); } catch {} }, [lines]);
   const add = (l: CartLine) => {
     setLines((prev) => {
       const ex = prev.find((p) => p.key === l.key);

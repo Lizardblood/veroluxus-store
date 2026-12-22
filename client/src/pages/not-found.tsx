@@ -1,21 +1,17 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { AlertCircle } from "lucide-react";
+import { Link } from "wouter";
+import { useMeta } from "@/lib/meta";
+import { NOT_FOUND_META, COLLECTIONS } from "@shared/seo";
 
 export default function NotFound() {
+  useMeta(NOT_FOUND_META);
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gray-50">
-      <Card className="w-full max-w-md mx-4">
-        <CardContent className="pt-6">
-          <div className="flex mb-4 gap-2">
-            <AlertCircle className="h-8 w-8 text-red-500" />
-            <h1 className="text-2xl font-bold text-gray-900">404 Page Not Found</h1>
-          </div>
-
-          <p className="mt-4 text-sm text-gray-600">
-            Did you forget to add the page to the router?
-          </p>
-        </CardContent>
-      </Card>
+    <div className="max-w-2xl mx-auto px-4 sm:px-6 py-24 text-center" data-testid="page-not-found">
+      <h1 className="font-display text-2xl sm:text-3xl gold-text">We can't find that page</h1>
+      <p className="text-white/60 mt-4 leading-relaxed">The style may have sold out for good, or the link may have a typo. These are the best places to start again.</p>
+      <div className="flex flex-wrap justify-center gap-2.5 mt-8">
+        {["scrub-sets", "scrub-tops", "scrub-pants", "lab-coats"].map((s) => COLLECTIONS.find((c) => c.slug === s)!).map((c) => <Link key={c.slug} href={`/collections/${c.slug}`} className="h-11 px-5 rounded-full ring-1 ring-white/20 inline-flex items-center text-sm hover:ring-[#E3B651] hover:text-[#E3B651] transition">{c.h1}</Link>)}
+      </div>
+      <Link href="/shop" className="gold-bg font-semibold rounded-full px-7 h-12 inline-flex items-center mt-8">Shop everything</Link>
     </div>
   );
 }

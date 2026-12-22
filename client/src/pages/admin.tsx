@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, RefreshCw, AlertTriangle, Check, Copy } from "lucide-react";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest } from "@/lib/queryClient";
 import { money, img } from "@/lib/store";
 import { Logo } from "@/components/brand";
 import { useToast } from "@/hooks/use-toast";
@@ -21,6 +21,7 @@ export default function Admin() {
   const [input, setInput] = useState("");
   const [tab, setTab] = useState("paid");
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const login = useMutation({
     mutationFn: async () => (await apiRequest("POST", "/api/admin/login", { key: input })).json(),
     onSuccess: () => setKey(input), onError: () => toast({ title: "Wrong password", variant: "destructive" }),
@@ -90,6 +91,7 @@ export default function Admin() {
         </div>
       </div>
       <MetaPixel adminKey={key} m={data.marketing} onSaved={refetch} />
+      <SearchVisibility adminKey={key} />
       <div className="rounded-2xl ring-1 ring-white/10 p-5 mt-4 text-sm">
         <div className="font-display text-sm tracking-[0.15em] text-[#E3B651]">CONNECTIONS</div>
         <div className="flex flex-wrap gap-x-8 gap-y-2 mt-3">
@@ -212,6 +214,50 @@ function MetaPixel({ adminKey, m, onSaved }: { adminKey: string; m: { metaPixelI
         <button onClick={() => save.mutate()} disabled={id === null || save.isPending || m.fromEnv} className="h-10 px-5 rounded-full gold-bg font-semibold disabled:opacity-40" data-testid="button-save-pixel">Save</button>
       </div>
       {m.fromEnv && <p className="text-xs text-white/45 mt-2">Set by META_PIXEL_ID on Render.</p>}
+    </div>
+  );
+}
+
+/** Search and AI visibility: what the site does on its own, who has visited, and the two codes only the owner can get. */
+function SearchVisibility({ adminKey }: { adminKey: string }) {
+  const { toast } = useToast();
+  const { data: d, refetch } = useQuery<any>({ queryKey: ["/api/admin/seo", adminKey], queryFn: () => adminFetch(adminKey, "GET", "/api/admin/seo") });
+  const [codes, setCodes] = useState<{ google?: string; bing?: string }>({});
+  const post = useMutation({
+    mutationFn: (b: any) => adminFetch(adminKey, "POST", "/api/admin/seo", b),
+    onSuccess: (_r, b: any) => { toast({ title: b.run ? "Checked every page and told search engines what changed." : "Saved. Now press Verify in Google or Bing." }); setCodes({}); refetch(); },
+    onError: (e: any) => toast({ title: "That didn't work", description: String(e.message).replace(/^\d+:\s*/, ""), variant: "destructive" }),
+  });
+  if (!d) return null;
+  const issues = d.audit.filter((a: any) => a.count), list = (t: string, rows: [string, number][], empty: string) => (
+    <div className="min-w-0"><div className="text-white/45 text-xs">{t}</div>
+      {rows.length ? <ul className="mt-1.5 space-y-1">{rows.slice(0, 8).map(([n, c]) => <li key={n} className="flex justify-between gap-3"><span className="truncate" title={n}>{n}</span><span className="text-white/50 tabular-nums">{c}</span></li>)}</ul> : <p className="text-white/50 mt-1.5">{empty}</p>}
+    </div>
+  );
+  return (
+    <div className="rounded-2xl ring-1 ring-white/10 p-5 mt-4 text-sm" data-testid="card-seo">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-display text-sm tracking-[0.15em] text-[#E3B651]">SEARCH AND AI VISIBILITY</h2>
+        <button onClick={() => post.mutate({ run: true })} disabled={post.isPending} className="h-9 px-4 rounded-full ring-1 ring-white/20 hover:ring-[#E3B651] disabled:opacity-40" data-testid="button-run-seo">{post.isPending ? "Working…" : "Run now"}</button>
+      </div>
+      <p className="text-white/60 mt-2">After each catalog sync, the site refreshes its sitemap and product feed, checks its pages, and tells Bing and other search engines what changed.</p>
+      <p className="mt-2">{Object.entries(d.kinds).map(([k, n]) => `${n} ${k === "page" ? "main" : k} pages`).join(" · ")}{d.status?.at ? <span className="text-white/50"> · last run {new Date(d.status.at).toLocaleString()}</span> : null}</p>
+      {d.status && <p className="text-white/50 mt-1">{d.status.skipped || `${d.status.changed} changed, ${d.status.removed} removed. Search engines: ${d.status.result}${d.status.pinged ? ` (last told ${new Date(d.status.pinged).toLocaleString()})` : ""}`}</p>}
+      <p className={`mt-2 ${issues.length ? "text-amber-400" : "text-emerald-400"}`}>{issues.length ? issues.map((a: any) => `${a.name}: ${a.count}`).join(" · ") : "No page problems found"}</p>
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-5">
+        {list("Search and AI bots, visits", d.bots, "None yet")}
+        {list("Shoppers sent by search and AI", d.refs, "None yet")}
+        {list("Where they landed", d.landing, "None yet")}
+        {list("Searches on your site", d.searches.map((s: any) => [s.none ? `${s.term} (no results ×${s.none})` : s.term, s.n]), "None yet")}
+      </div>
+      <div className="grid sm:grid-cols-2 gap-3 mt-5">
+        {([["google", "Google Search Console code"], ["bing", "Bing Webmaster code"]] as const).map(([k, label]) => (
+          <label key={k} className="block"><span className="text-xs text-white/55">{label}</span>
+            <span className="flex gap-2 mt-1"><input value={codes[k] ?? d.verification[k] ?? ""} onChange={(e) => setCodes({ ...codes, [k]: e.target.value })} placeholder="Paste the HTML tag" className="flex-1 min-w-0 h-10 rounded-lg bg-white/5 ring-1 ring-white/10 px-3 text-white outline-none focus:ring-[#E3B651]" data-testid={`input-verify-${k}`} />
+              <button onClick={() => post.mutate({ [k]: codes[k] })} disabled={codes[k] === undefined || post.isPending} className="h-10 px-5 rounded-full gold-bg font-semibold disabled:opacity-40">Save</button></span></label>
+        ))}
+      </div>
+      <p className="text-xs text-white/50 mt-4 break-all">Sitemap: {d.sitemap}<br />Product feed for Google Merchant Center: {d.feed}</p>
     </div>
   );
 }

@@ -9,6 +9,12 @@ import { useCart, money, img, type Card, type Config } from "@/lib/store";
 import { ProductCard, ProductSkeletons, TrustBar, Heartbeat, Logo } from "@/components/brand";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useToast } from "@/hooks/use-toast";
+import { useMeta } from "@/lib/meta";
+import { orderEmail, orderHref } from "@/lib/order-email";
+import { Faq } from "@/pages/guides";
+import NotFound from "@/pages/not-found";
+import { HOME_META, STATIC_META, collectionBySlug, collectionFor, paramsOf, prettySize, productMeta, productsQs, shopHref, shopMeta, sizeName, sizeRange } from "@shared/seo";
+import { guideBySlug } from "@shared/guides";
 
 const wrap = "max-w-7xl mx-auto px-4 sm:px-6";
 const goldBtn = "gold-bg font-semibold rounded-full px-7 h-12 inline-flex items-center justify-center gap-2 hover:brightness-110 transition disabled:opacity-50";
@@ -29,18 +35,19 @@ function SectionHead({ kicker, title, href }: { kicker: string; title: string; h
 // ---------------- Home ----------------
 export function Home() {
   const { data } = useQuery<{ trending: Card[]; fresh: Card[]; total: number; categories: { name: string; count: number; from: number; image: string }[] }>({ queryKey: ["/api/home"] });
+  useMeta(HOME_META);
   return (
     <div>
       <section className="relative overflow-hidden purple-glow">
-        <div className={`${wrap} grid lg:grid-cols-[1.1fr_.9fr] items-center gap-6 pt-10 lg:pt-6`}>
+        <div className={`${wrap} grid grid-cols-1 lg:grid-cols-[1.1fr_.9fr] items-center gap-6 pt-10 lg:pt-6`}>
           <div className="relative z-10 py-6 lg:py-20 text-center lg:text-left">
             <div className="text-[11px] tracking-[0.35em] uppercase text-[#A779F0]">Premium medical apparel</div>
             <h1 className="font-display font-semibold text-[34px] leading-[1.08] sm:text-5xl lg:text-[58px] mt-4 gold-text">Dressed for<br className="hidden sm:block" /> the long shift.</h1>
             <p className="font-script text-3xl sm:text-4xl text-[#A779F0] mt-4">Work in Style. Care with Confidence.</p>
-            <p className="text-white/65 mt-5 max-w-md mx-auto lg:mx-0 leading-relaxed">Scrubs, jogger sets and lab coats in poplin, stretch and microfiber. 37 colors, 50+ prints, sizes XXS to 12XL.</p>
+            <p className="text-white/65 mt-5 max-w-md mx-auto lg:mx-0 leading-relaxed">Scrubs, jogger sets and lab coats in poplin, stretch and microfiber. 37 colors, 50+ prints, sizes XXS to 14X.</p>
             <div className="flex flex-wrap gap-3 mt-8 justify-center lg:justify-start">
               <Link href="/shop" className={goldBtn} data-testid="button-shop-now">Shop the collection <ArrowRight size={17} /></Link>
-              <Link href="/shop?category=Scrub Sets" className={ghostBtn} data-testid="button-shop-sets">Scrub sets</Link>
+              <Link href="/collections/scrub-sets" className={ghostBtn} data-testid="button-shop-sets">Scrub sets</Link>
             </div>
             <button onClick={() => window.dispatchEvent(new CustomEvent("vx:open-chat", { detail: { prefill: "I'm looking for " } }))} className="mt-5 inline-flex items-center gap-2 text-[13.5px] text-white/65 hover:text-[#F4D47C] transition" data-testid="button-hero-assistant">
               <Sparkles size={15} className="text-[#E3B651]" />Don't want to browse? Just tell us what you need.<ArrowRight size={14} />
@@ -49,7 +56,7 @@ export function Home() {
           </div>
           <div className="relative mx-auto w-full max-w-[420px] lg:max-w-[460px] self-end">
             <div className="absolute inset-x-6 bottom-0 h-3/4 rounded-t-full bg-gradient-to-t from-[#5B1FA6]/50 to-transparent blur-2xl" />
-            <img src="./ambassador.jpg" alt="Veroluxus Scrubs ambassador in royal purple scrubs" width={500} height={1024} className="relative w-full h-auto fade-edges max-h-[640px] object-cover object-top" />
+            <img src="/ambassador.jpg" alt="Veroluxus Scrubs ambassador in royal purple scrubs" width={500} height={1024} className="relative w-full h-auto fade-edges max-h-[640px] object-cover object-top" />
           </div>
         </div>
         <div className="h-[3px] gold-bg opacity-90" />
@@ -58,7 +65,7 @@ export function Home() {
       <div className={`${wrap} -mt-0 pt-10`}><TrustBar /></div>
 
       <section className={`${wrap} pt-20`}>
-        <SectionHead kicker="What nurses are buying now" title="Trending this week" href="/shop?sort=trending" />
+        <SectionHead kicker="What nurses are buying now" title="Trending this week" href="/shop" />
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8">
           {data ? data.trending.slice(0, 8).map((p) => <ProductCard key={p.id} p={p} />) : <ProductSkeletons />}
         </div>
@@ -68,7 +75,7 @@ export function Home() {
         <SectionHead kicker="Find your fit" title="Shop by category" />
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           {(data?.categories || []).filter((c) => c.count >= 8 && c.name !== "More").slice(0, 6).map((c) => (
-            <Link key={c.name} href={`/shop?category=${encodeURIComponent(c.name)}`} className="group rounded-xl overflow-hidden ring-1 ring-white/5 hover:ring-[#E3B651]/60 transition bg-[#0B0812]" data-testid={`link-category-${c.name}`}>
+            <Link key={c.name} href={shopHref({ category: c.name })} className="group rounded-xl overflow-hidden ring-1 ring-white/5 hover:ring-[#E3B651]/60 transition bg-[#0B0812]" data-testid={`link-category-${c.name}`}>
               <div className="aspect-square product-img"><img src={img(c.image, 400)} alt="" loading="lazy" className="w-full h-full object-contain p-3 group-hover:scale-[1.03] transition-transform duration-500" /></div>
               <div className="p-3"><div className="text-sm font-semibold">{c.name}</div><div className="text-xs text-white/50">{c.count} styles · from {money(c.from)}</div></div>
             </Link>
@@ -77,15 +84,15 @@ export function Home() {
       </section>
 
       <section className={`${wrap} pt-20`}>
-        <div className="relative rounded-3xl overflow-hidden ring-1 ring-[#E3B651]/25 bg-gradient-to-br from-[#2A0D4F] via-[#14081F] to-[#07050B] p-8 sm:p-12 grid md:grid-cols-2 gap-8 items-center">
+        <div className="relative rounded-3xl overflow-hidden ring-1 ring-[#E3B651]/25 bg-gradient-to-br from-[#2A0D4F] via-[#14081F] to-[#07050B] p-8 sm:p-12 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
           <div>
             <div className="text-[11px] tracking-[0.3em] uppercase text-[#E3B651]">The Veroluxus standard</div>
             <h2 className="font-display text-2xl sm:text-3xl mt-3 text-white">Luxury feel. Shift-proof build.</h2>
             <p className="text-white/65 mt-4 leading-relaxed">Breathable poplin for 12-hour days, four-way stretch for constant motion, and soft microfiber that holds its color wash after wash. Every style comes in sizes most brands skip.</p>
-            <Link href="/shop?fabric=Stretch" className={`${goldBtn} mt-7`}>Explore stretch scrubs <ArrowRight size={17} /></Link>
+            <Link href="/collections/stretch-scrubs" className={`${goldBtn} mt-7`}>Explore stretch scrubs <ArrowRight size={17} /></Link>
           </div>
           <div className="grid grid-cols-3 gap-3 text-center">
-            {[["37", "Solid colors"], ["50+", "Prints"], ["12XL", "Extended sizes"]].map(([n, l]) => (
+            {[["37", "Solid colors"], ["50+", "Prints"], ["14X", "Extended sizes"]].map(([n, l]) => (
               <div key={l} className="rounded-2xl bg-black/30 ring-1 ring-white/10 py-6"><div className="font-display text-2xl sm:text-3xl gold-text">{n}</div><div className="text-[11px] text-white/60 mt-1 uppercase tracking-wider">{l}</div></div>
             ))}
           </div>
@@ -102,69 +109,85 @@ export function Home() {
   );
 }
 
-// ---------------- Shop ----------------
-export function Shop() {
+// ---------------- Shop and collections ----------------
+export function Shop({ slug }: { slug?: string }) {
   const search = useSearch();
   const [, navigate] = useLocation();
-  const params = new URLSearchParams(search);
-  const get = (k: string) => params.get(k) || "";
-  const [q, setQ] = useState(get("q"));
-  useEffect(() => setQ(get("q")), [search]);
-  const qs = new URLSearchParams();
-  for (const k of ["q", "category", "audience", "fabric", "sort", "page"]) if (get(k)) qs.set(k, get(k));
+  const c = slug ? collectionBySlug(slug) : undefined;
+  const url = paramsOf(search);
+  const params: Record<string, string> = { ...url, ...(c?.base || {}) };
+  const get = (k: string) => params[k] || "";
+  const searchBox = c ? "" : get("q");
+  const [q, setQ] = useState(searchBox);
+  useEffect(() => setQ(searchBox), [searchBox]);
+  const qs = productsQs(params);
+  useMeta(slug && !c ? null : shopMeta(url, c));
   const { data, isLoading } = useQuery<{ items: Card[]; total: number; page: number; pages: number; facets: Record<string, { v: string; n: number }[]> }>({
-    queryKey: ["/api/products", qs.toString()],
-    queryFn: async () => (await apiRequest("GET", `/api/products?${qs.toString()}`)).json(),
+    queryKey: ["/api/products", qs], enabled: !slug || !!c,
+    queryFn: async () => (await apiRequest("GET", `/api/products?${qs}`)).json(),
   });
-  const setParam = (k: string, v: string) => {
-    const n = new URLSearchParams(search);
-    if (v) n.set(k, v); else n.delete(k);
-    if (k !== "page") n.delete("page");
-    navigate(`/shop${n.toString() ? "?" + n.toString() : ""}`);
-    window.scrollTo({ top: 0 });
-  };
+  if (slug && !c) return <NotFound />;
+  const hrefWith = (k: string, v: string) => { const n = { ...params, [k]: v }; if (k !== "page") delete n.page; return shopHref(n); };
+  const go = (href: string) => { navigate(href); window.scrollTo({ top: 0 }); };
   const Chip = ({ k, v, n }: { k: string; v: string; n?: number }) => {
-    const on = get(k) === v;
-    return <button onClick={() => setParam(k, on ? "" : v)} className={`px-3.5 h-9 rounded-full text-[13px] whitespace-nowrap ring-1 transition ${on ? "gold-bg ring-transparent font-semibold" : "ring-white/15 text-white/75 hover:ring-[#E3B651]/60"}`} data-testid={`chip-${k}-${v}`}>{v}{n != null && <span className="opacity-50 ml-1">{n}</span>}</button>;
+    const on = get(k) === v, href = hrefWith(k, on ? "" : v);
+    return <Link href={href} rel={href.startsWith("/shop?") ? "nofollow" : undefined} aria-current={on ? "true" : undefined} onClick={() => window.scrollTo({ top: 0 })} className={`px-3.5 h-9 rounded-full text-[13px] whitespace-nowrap ring-1 transition inline-flex items-center ${on ? "gold-bg ring-transparent font-semibold" : "ring-white/15 text-white/75 hover:ring-[#E3B651]/60"}`} data-testid={`chip-${k}-${v}`}>{v}{n != null && <span className="opacity-50 ml-1">{n}</span>}</Link>;
   };
-  const title = get("category") || (get("audience") ? `${get("audience")} scrubs` : get("fabric") ? `${get("fabric")} scrubs` : "All scrubs & uniforms");
+  const bits = [get("fabric"), get("audience"), get("category")].filter(Boolean).join(" · ");
+  const title = c?.h1 || (get("q") ? `Results for “${get("q")}”` : bits || (get("plus") ? "Plus size" : "All scrubs & uniforms"));
+  const arrow = "h-11 w-11 rounded-full ring-1 ring-white/15 grid place-items-center hover:ring-[#E3B651] transition";
   return (
     <div className={`${wrap} pt-10`}>
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
-        <div>
-          <div className="text-[11px] tracking-[0.3em] uppercase text-[#A779F0]">Shop</div>
+        <div className="max-w-2xl">
+          <nav className="text-xs text-white/45" aria-label="Breadcrumb"><Link href="/" className="hover:text-white">Home</Link>{(c || bits || get("q")) ? <> / <Link href="/shop" className="hover:text-white">Shop</Link></> : null}</nav>
           <h1 className="font-display text-2xl sm:text-3xl gold-text mt-2" data-testid="text-shop-title">{title}</h1>
-          <p className="text-sm text-white/50 mt-1">{data ? `${data.total} styles` : " "}
+          {c && <p className="text-[15px] text-white/70 leading-relaxed mt-2.5" data-testid="text-collection-intro">{c.intro}</p>}
+          <p className="text-sm text-white/50 mt-1.5">{data ? `${data.total} styles` : "\u00a0"}
             <span className="text-white/25 mx-2">·</span>
             <button onClick={() => window.dispatchEvent(new CustomEvent("vx:open-chat", { detail: { prefill: "I'm looking for " } }))} className="inline-flex items-center gap-1 text-white/60 hover:text-[#F4D47C] transition" data-testid="button-shop-assistant"><Sparkles size={13} className="text-[#E3B651]" />Describe it and we'll find it</button>
           </p>
         </div>
-        <form onSubmit={(e) => { e.preventDefault(); setParam("q", q.trim()); }} className="flex gap-2 w-full md:w-auto">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search jogger, lab coat, V-neck…" className="flex-1 md:w-72 h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-5 text-sm outline-none focus:ring-[#E3B651]" data-testid="input-search" />
-          <select value={get("sort") || "trending"} onChange={(e) => setParam("sort", e.target.value === "trending" ? "" : e.target.value)} className="h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none" data-testid="select-sort">
+        <form onSubmit={(e) => { e.preventDefault(); const t = q.trim(); go(c ? shopHref({ q: t }) : hrefWith("q", t)); }} className="flex gap-2 w-full md:w-auto">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search jogger, lab coat, V-neck…" aria-label="Search styles" className="flex-1 min-w-0 md:w-72 h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-5 text-sm outline-none focus:ring-[#E3B651]" data-testid="input-search" />
+          <select value={get("sort") || "trending"} onChange={(e) => go(hrefWith("sort", e.target.value === "trending" ? "" : e.target.value))} aria-label="Sort" className="h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none" data-testid="select-sort">
             <option value="trending">Trending</option><option value="new">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option>
           </select>
         </form>
       </div>
       <div className="mt-7 space-y-3">
         {(["category", "audience", "fabric"] as const).map((k) => (
-          <div key={k} className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap" style={{ scrollbarWidth: "none" }}>
+          <div key={k} className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 py-px sm:mx-0 sm:px-0 sm:flex-wrap" style={{ scrollbarWidth: "none" }}>
             {(data?.facets[k] || []).filter((f) => f.v && f.v !== "Other" && f.v !== "More").map((f) => <Chip key={f.v} k={k} v={f.v} n={f.n} />)}
           </div>
         ))}
-        {(get("q") || get("category") || get("audience") || get("fabric")) && <button onClick={() => navigate("/shop")} className="text-xs text-[#E3B651] underline underline-offset-4" data-testid="button-clear-filters">Clear all filters</button>}
+        {(c || get("q") || bits || get("plus")) && <Link href="/shop" className="inline-block text-xs text-[#E3B651] underline underline-offset-4" data-testid="button-clear-filters">Clear all filters</Link>}
       </div>
+      <h2 className="sr-only">Styles</h2>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-9 mt-9">
-        {isLoading ? <ProductSkeletons n={12} /> : data!.items.map((p) => <ProductCard key={p.id} p={p} />)}
+        {isLoading ? <ProductSkeletons n={12} /> : (data?.items || []).map((p) => <ProductCard key={p.id} p={p} />)}
       </div>
       {data && !data.items.length && (
-        <div className="text-center py-20"><p className="font-display text-lg">No styles match that search.</p><button onClick={() => navigate("/shop")} className={`${ghostBtn} mt-5`}>See everything</button></div>
+        <div className="text-center py-20"><p className="font-display text-lg">No styles match that search.</p><Link href="/shop" className={`${ghostBtn} mt-5`}>See everything</Link></div>
       )}
       {data && data.pages > 1 && (
-        <div className="flex items-center justify-center gap-3 mt-12">
-          <button disabled={data.page <= 1} onClick={() => setParam("page", String(data.page - 1))} className="h-10 w-10 rounded-full ring-1 ring-white/15 grid place-items-center disabled:opacity-30" aria-label="Previous page" data-testid="button-prev-page"><ChevronLeft size={18} /></button>
+        <nav className="flex items-center justify-center gap-3 mt-12" aria-label="Pages">
+          {data.page > 1 ? <Link href={hrefWith("page", String(data.page - 1))} onClick={() => window.scrollTo({ top: 0 })} className={arrow} aria-label="Previous page" data-testid="button-prev-page"><ChevronLeft size={18} /></Link> : <span className={`${arrow} opacity-30`} aria-hidden="true"><ChevronLeft size={18} /></span>}
           <span className="text-sm text-white/60">Page {data.page} of {data.pages}</span>
-          <button disabled={data.page >= data.pages} onClick={() => setParam("page", String(data.page + 1))} className="h-10 w-10 rounded-full ring-1 ring-white/15 grid place-items-center disabled:opacity-30" aria-label="Next page" data-testid="button-next-page"><ChevronRight size={18} /></button>
+          {data.page < data.pages ? <Link href={hrefWith("page", String(data.page + 1))} onClick={() => window.scrollTo({ top: 0 })} className={arrow} aria-label="Next page" data-testid="button-next-page"><ChevronRight size={18} /></Link> : <span className={`${arrow} opacity-30`} aria-hidden="true"><ChevronRight size={18} /></span>}
+        </nav>
+      )}
+      {c && (data?.page || 1) === 1 && (
+        <div className="mt-20 pt-12 border-t border-white/10 grid grid-cols-1 lg:grid-cols-[1.1fr_1fr] gap-x-16 gap-y-12" data-testid="section-collection-info">
+          <div className="space-y-8">
+            {c.about.map((x) => <section key={x.h}><h2 className="font-display text-lg gold-text">{x.h}</h2><p className="text-[15px] text-white/70 leading-relaxed mt-2.5">{x.p}</p></section>)}
+            <div className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
+              {c.guides.map((g) => guideBySlug(g)!).map((g) => <Link key={g.slug} href={`/guides/${g.slug}`} className="text-[#E3B651] underline underline-offset-4 hover:text-[#F4D47C]">{g.h1}</Link>)}
+            </div>
+            <div><h2 className="font-display text-lg gold-text">More to browse</h2>
+              <div className="flex flex-wrap gap-2.5 mt-3.5">{c.related.map((r) => collectionBySlug(r)!).map((r) => <Link key={r.slug} href={`/collections/${r.slug}`} className="h-11 px-5 rounded-full ring-1 ring-white/20 inline-flex items-center text-sm hover:ring-[#E3B651] hover:text-[#E3B651] transition">{r.h1}</Link>)}</div></div>
+          </div>
+          <Faq items={c.faq} />
         </div>
       )}
     </div>
@@ -252,7 +275,7 @@ function Gallery({ images, title }: { images: string[]; title: string }) {
   );
 }
 
-function ProductDetails({ d, fallback }: { d: Details | null; fallback: string }) {
+function ProductDetails({ d, fallback, sizes = [] }: { d: Details | null; fallback: string; sizes?: string[] }) {
   const [unit, setUnit] = useState(0);
   if (!d || (!d.intro.length && !d.features.length && !d.charts.length && !d.care.length)) {
     return fallback ? <div className="mt-8"><div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-3">DETAILS</div><p className="text-sm text-white/65 leading-relaxed">{fallback.slice(0, 900)}</p></div> : null;
@@ -279,7 +302,7 @@ function ProductDetails({ d, fallback }: { d: Details | null; fallback: string }
               <tbody>{chart.rows.map((r, ri) => <tr key={ri} className="border-t border-white/[0.06] odd:bg-white/[0.015]">{r.map((c, ci) => <td key={ci} className={`px-3.5 py-2 ${ci === 0 ? "font-semibold text-[#F4D47C] sticky left-0 bg-[#0D0A12]" : "text-center text-white/70"}`}>{c}</td>)}</tr>)}</tbody>
             </table>
           </div>
-          <p className="text-xs text-white/45 mt-2">Body measurements. Between sizes? We recommend sizing up.</p>
+          <p className="text-xs text-white/45 mt-2">Body measurements. Between sizes? We recommend sizing up.{sizes.some((s) => /^1[34]X/.test(s)) && !chart.rows.some((r) => /^1[34]X/.test(sizeName(r[0]))) ? " For 13X or 14X, send us your measurements in chat before you order." : ""}</p>
         </div>
       )}
       {d.care.length > 0 && (
@@ -289,22 +312,23 @@ function ProductDetails({ d, fallback }: { d: Details | null; fallback: string }
   );
 }
 
-export function Product() {
-  const { id } = useParams<{ id: string }>();
+export function Product({ id }: { id: string }) {
   const { data, isLoading } = useQuery<Detail>({ queryKey: ["/api/products", id] });
   const { data: cfg } = useQuery<Config>({ queryKey: ["/api/config"] });
+  useMeta(data && productMeta(data));
   const cart = useCart();
   const { toast } = useToast();
-  const [sel, setSel] = useState<string[]>([]);
+  const [picked, setSel] = useState<string[]>([]);
+  const sel = useMemo(() => picked.length ? picked : (data?.variants.find((v) => v.available) || data?.variants[0])?.options || [], [picked, data]);
   const [attrs, setAttrs] = useState<Record<string, string>>({});
   const [missing, setMissing] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
   useEffect(() => {
-    if (data) { const first = data.variants.find((v) => v.available) || data.variants[0]; setSel(first.options); setAttrs({}); setMissing([]); setQty(1); window.scrollTo({ top: 0 });
-      track("ViewContent", { content_ids: [String(data.id)], content_type: "product", content_name: data.title, content_category: data.category, value: data.price, currency: "USD" }); }
+    if (data) track("ViewContent", { content_ids: [String(data.id)], content_type: "product", content_name: data.title, content_category: data.category, value: data.price, currency: "USD" });
   }, [data?.id]);
   const variant = useMemo(() => data?.variants.find((v) => v.options.every((o, i) => o === sel[i])), [data, sel]);
-  if (isLoading || !data) return <div className={`${wrap} pt-10 grid md:grid-cols-2 gap-10`}><div className="aspect-[4/5] rounded-2xl bg-white/5 animate-pulse" /><div className="space-y-4"><div className="h-8 bg-white/5 rounded w-3/4 animate-pulse" /><div className="h-6 bg-white/5 rounded w-1/4 animate-pulse" /></div></div>;
+  if (!isLoading && !data) return <NotFound />;
+  if (!data) return <div className={`${wrap} pt-10 grid grid-cols-1 md:grid-cols-2 gap-10`}><div className="aspect-[4/5] rounded-2xl bg-white/5 animate-pulse" /><div className="space-y-4"><div className="h-8 bg-white/5 rounded w-3/4 animate-pulse" /><div className="h-6 bg-white/5 rounded w-1/4 animate-pulse" /></div></div>;
   const availableFor = (optIdx: number, val: string) => data.variants.some((v) => v.available && v.options[optIdx] === val && v.options.every((o, i) => i === optIdx || i > optIdx || o === sel[i]));
   const choices = data.choices || [];
   const extra = choices.reduce((s, c) => s + (c.values.find((x) => x.v === attrs[c.name])?.addPrice || 0), 0);
@@ -313,14 +337,14 @@ export function Product() {
     if (!variant) return;
     const miss = choices.filter((c) => !attrs[c.name]).map((c) => c.name);
     if (miss.length) { setMissing(miss); toast({ title: `Please select a ${miss.join(" and ").toLowerCase()}` }); document.getElementById(`choice-${miss[0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
-    const vt = choices.length ? choices.map((c) => attrs[c.name]).join(" / ") : variant.options.filter((x) => x !== "Default Title").join(" / ") || "One size";
+    const vt = prettySize(choices.length ? choices.map((c) => attrs[c.name]).join(" / ") : variant.options.filter((x) => x !== "Default Title").join(" / ") || "One size");
     track("AddToCart", { content_ids: [String(data.id)], content_type: "product", content_name: data.title, num_items: qty, value: Math.round(unitPrice * qty * 100) / 100, currency: "USD" });
     cart.add({ key: `${variant.id}|${choices.map((c) => attrs[c.name]).join("|")}`, productId: data.id, variantId: variant.id, attrs: choices.length ? { ...attrs } : undefined, title: data.title, variantTitle: vt, image: data.image, price: Math.round(unitPrice * 100) / 100, qty });
   };
   return (
     <div className={`${wrap} pt-8`}>
-      <div className="text-xs text-white/45 mb-5"><Link href="/shop" className="hover:text-white">Shop</Link> / <Link href={`/shop?category=${encodeURIComponent(data.category)}`} className="hover:text-white">{data.category}</Link></div>
-      <div className="grid md:grid-cols-[1.05fr_1fr] gap-8 lg:gap-14">
+      <div className="text-xs text-white/45 mb-5"><Link href="/" className="hover:text-white">Home</Link> / <Link href="/shop" className="hover:text-white">Shop</Link> / <Link href={shopHref({ category: data.category })} className="hover:text-white">{collectionFor("category", data.category)?.h1 || data.category}</Link></div>
+      <div className="grid grid-cols-1 md:grid-cols-[1.05fr_1fr] gap-8 lg:gap-14">
         <div className="md:sticky md:top-28 self-start -mx-4 sm:mx-0 px-4 sm:px-0"><Gallery images={data.images} title={data.title} /></div>
         <div className="pb-24 md:pb-0">
           <div className="flex gap-2">{data.trending && <span className="gold-bg text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">Trending</span>}{data.isNew && <span className="bg-[#5B1FA6] text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">New</span>}</div>
@@ -335,7 +359,7 @@ export function Product() {
             return (
               <div key={c.name} id={`choice-${c.name}`} className="mb-6 scroll-mt-28">
                 <div className="flex items-baseline justify-between mb-2.5 text-sm">
-                  <div><span className={err ? "text-red-400" : "text-white/55"}>{c.name}:</span> <span className="font-semibold">{picked || <span className={err ? "text-red-400 font-normal" : "text-white/40 font-normal"}>Select a {c.name.toLowerCase()}</span>}</span></div>
+                  <div><span className={err ? "text-red-400" : "text-white/55"}>{c.name}:</span> <span className="font-semibold">{picked ? prettySize(picked) : <span className={err ? "text-red-400 font-normal" : "text-white/40 font-normal"}>Select a {c.name.toLowerCase()}</span>}</span></div>
                   {c.name === "Size" && data.details?.charts.length ? <a href="#size-chart" onClick={(e) => { e.preventDefault(); document.getElementById("size-chart")?.scrollIntoView({ behavior: "smooth" }); }} className="text-xs underline underline-offset-4 text-white/60 hover:text-[#E3B651]">Size chart</a> : null}
                 </div>
                 {c.name === "Color" ? (
@@ -350,12 +374,12 @@ export function Product() {
                   <div className="flex flex-wrap gap-2">
                     {c.values.map((v) => (
                       <button key={v.v} onClick={() => pick(v.v)} aria-pressed={picked === v.v} className={`min-w-[52px] h-11 px-3.5 rounded-lg text-[13px] ring-1 transition flex flex-col items-center justify-center leading-tight ${picked === v.v ? "ring-[#E3B651] bg-[#E3B651]/10 text-[#F4D47C] font-semibold" : err ? "ring-red-400/50" : "ring-white/15 hover:ring-white/40"}`} data-testid={`button-size-${v.v}`}>
-                        <span>{v.v}</span>{v.addPrice > 0 && <span className="text-[10px] text-white/45 font-normal">+{money(v.addPrice).replace(".00", "")}</span>}
+                        <span>{prettySize(v.v)}</span>{v.addPrice > 0 && <span className="text-[10px] text-white/45 font-normal">+{money(v.addPrice).replace(".00", "")}</span>}
                       </button>
                     ))}
                   </div>
                 )}
-                {c.name === "Size" && picked && /^(?:[4-9]|1[0-9])\s*X(?:L)?$/i.test(picked) && (
+                {c.name === "Size" && picked && /^(?:[4-9]|1[0-9])X\b/i.test(sizeName(picked)) && (
                   <p className="text-xs text-white/55 mt-2.5" data-testid="text-final-sale">Sizes 4X and up are made to order and final sale. Check the size chart before ordering. <Link href="/returns" className="underline hover:text-white">Returns</Link></p>
                 )}
               </div>
@@ -363,7 +387,7 @@ export function Product() {
           })}
           {data.options.map((opt, oi) => opt.values.length === 1 && opt.values[0] === "Default Title" ? null : (
             <div key={opt.name} className="mb-6">
-              <div className="text-sm mb-2.5"><span className="text-white/55">{opt.name}:</span> <span className="font-semibold">{sel[oi]}</span></div>
+              <div className="text-sm mb-2.5"><span className="text-white/55">{opt.name}:</span> <span className="font-semibold">{prettySize(sel[oi] || "")}</span></div>
               <div className="flex flex-wrap gap-2">
                 {opt.values.map((v) => {
                   const ok = availableFor(oi, v);
@@ -376,7 +400,7 @@ export function Product() {
                         if (fit) { setSel(fit.options); return; }
                       }
                       setSel(next);
-                    }} className={`min-w-[48px] h-10 px-3.5 rounded-lg text-[13px] ring-1 transition ${on ? "ring-[#E3B651] bg-[#E3B651]/10 text-[#F4D47C] font-semibold" : ok ? "ring-white/15 hover:ring-white/40" : "ring-white/5 text-white/30 line-through"}`} data-testid={`button-option-${oi}-${v}`}>{v}</button>
+                    }} className={`min-w-[48px] h-10 px-3.5 rounded-lg text-[13px] ring-1 transition ${on ? "ring-[#E3B651] bg-[#E3B651]/10 text-[#F4D47C] font-semibold" : ok ? "ring-white/15 hover:ring-white/40" : "ring-white/5 text-white/30 line-through"}`} data-testid={`button-option-${oi}-${v}`}>{prettySize(v)}</button>
                   );
                 })}
               </div>
@@ -397,7 +421,7 @@ export function Product() {
             <li className="flex gap-2.5"><Lock size={17} className="text-[#E3B651] shrink-0" /> Secure, encrypted checkout</li>
             <li className="flex gap-2.5"><Package size={17} className="text-[#E3B651] shrink-0" /> Tracking emailed as soon as it ships</li>
           </ul>
-          <ProductDetails d={data.details} fallback={data.body} />
+          <ProductDetails sizes={(choices.find((c) => c.name === "Size")?.values || []).map((v) => sizeName(v.v))} d={data.details} fallback={data.body} />
         </div>
       </div>
       {data.related.length > 0 && (
@@ -482,7 +506,7 @@ export function Checkout() {
       await apiRequest("POST", `/api/orders/${r.orderId}/test-pay`);
       return r;
     },
-    onSuccess: (r) => { if (r.mode !== "stripe") { cart.clear(); navigate(`/order/${r.number}?email=${encodeURIComponent(f.email)}&paid=1`); } },
+    onSuccess: (r) => { if (r.mode !== "stripe") { cart.clear(); navigate(orderHref(r.number, f.email, true)); } },
     onError: (e: any) => toast({ title: "Checkout problem", description: String(e.message).replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, ""), variant: "destructive" }),
   });
   const submit = (e: any) => {
@@ -510,7 +534,7 @@ export function Checkout() {
     <div className={`${wrap} pt-10`}>
       <h1 className="font-display text-2xl gold-text">Checkout</h1>
       {cfg && !cfg.livepayments && <div className="mt-4 rounded-xl ring-1 ring-[#A779F0]/40 bg-[#5B1FA6]/15 px-4 py-3 text-sm text-white/80" data-testid="text-test-mode">Preview mode: card payments aren't connected yet, so placing an order runs the full order flow without charging anyone.</div>}
-      <form onSubmit={submit} className="grid lg:grid-cols-[1.3fr_1fr] gap-10 mt-8">
+      <form onSubmit={submit} className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-10 mt-8">
         <div className="space-y-8">
           <div><div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-4">CONTACT</div>
             <div className="grid sm:grid-cols-2 gap-4">{field("email", "Email", { type: "email", autoComplete: "email" })}{field("phone", "Phone (optional, for delivery updates)", { type: "tel", autoComplete: "tel" })}</div></div>
@@ -563,17 +587,19 @@ export function Checkout() {
 const STEPS = [["paid", "Confirmed"], ["placed", "Preparing"], ["shipped", "Shipped"], ["delivered", "Delivered"]] as const;
 export function OrderStatus() {
   const { number } = useParams<{ number: string }>();
-  const email = new URLSearchParams(useSearch()).get("email") || "";
+  const search = new URLSearchParams(useSearch());
+  const email = search.get("email") || orderEmail(number);
+  const cart = useCart();
   const { data, isLoading, error } = useQuery<any>({
     queryKey: ["/api/track", number, email],
     queryFn: async () => (await apiRequest("GET", `/api/track/${number}?email=${encodeURIComponent(email)}`)).json(),
   });
-  // Read from the raw hash: the router's search string doesn't always include every param.
-  const justPaid = new URLSearchParams(window.location.hash.split("?")[1] || "").get("paid") === "1";
+  const justPaid = search.get("paid") === "1";
   useEffect(() => {
     if (!data || !justPaid || data.status === "pending_payment" || data.status === "cancelled") return;
     const k = "vx_px_" + data.number;
     try { if (localStorage.getItem(k)) return; localStorage.setItem(k, "1"); } catch {}
+    cart.clear();
     track("Purchase", {
       content_ids: Array.from(new Set(data.items.map((l: any) => String(l.productId)))), content_type: "product",
       num_items: data.items.reduce((s: number, l: any) => s + l.qty, 0), value: data.subtotal, currency: "USD", order_id: data.number,
@@ -619,13 +645,14 @@ export function OrderStatus() {
 }
 
 export function Track() {
+  useMeta(STATIC_META["/track"]);
   const [, navigate] = useLocation();
   const [n, setN] = useState(""); const [e, setE] = useState("");
   return (
     <div className={`${wrap} py-16 max-w-md`}>
       <h1 className="font-display text-2xl gold-text text-center">Track your order</h1>
       <p className="text-sm text-white/55 text-center mt-2">Enter the order number from your confirmation email.</p>
-      <form onSubmit={(ev) => { ev.preventDefault(); if (n && e) navigate(`/order/${n.trim().toUpperCase()}?email=${encodeURIComponent(e.trim())}`); }} className="mt-8 space-y-4">
+      <form onSubmit={(ev) => { ev.preventDefault(); if (n && e) navigate(orderHref(n.trim().toUpperCase(), e.trim())); }} className="mt-8 space-y-4">
         <input value={n} onChange={(ev) => setN(ev.target.value)} placeholder="Order number (e.g. VX4K2P9A31)" className="w-full h-12 rounded-xl bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none focus:ring-[#E3B651]" data-testid="input-track-number" />
         <input value={e} onChange={(ev) => setE(ev.target.value)} type="email" placeholder="Email used at checkout" className="w-full h-12 rounded-xl bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none focus:ring-[#E3B651]" data-testid="input-track-email" />
         <button className={`${goldBtn} w-full`} data-testid="button-track">Find my order</button>
@@ -635,13 +662,14 @@ export function Track() {
 }
 
 export function Policies() {
+  useMeta(STATIC_META["/policies"]);
   return (
     <div className={`${wrap} py-14 max-w-3xl`}>
       <Logo />
       <h1 className="font-display text-2xl gold-text mt-8">Shipping & sizing</h1>
       <div className="space-y-6 mt-6 text-sm text-white/70 leading-relaxed">
         <div><h2 className="font-semibold text-white mb-1">Shipping</h2><p>Orders ship from our US fulfillment partner and usually arrive within 3–7 business days after dispatch. Shipping is free on orders over $75. Tracking is emailed as soon as your package leaves the warehouse.</p></div>
-        <div><h2 className="font-semibold text-white mb-1">Sizing</h2><p>Styles run in standard US scrub sizing from XXS to 12XL. Unisex styles fit relaxed; women's styles are tailored through the waist. Between sizes? Size up for stretch-free poplin.</p></div>
+        <div><h2 className="font-semibold text-white mb-1">Sizing</h2><p>Most styles run in standard US scrub sizing from XXS to 14X; a few stop earlier. We write extended sizes as 2X, 3X and so on, which is the same as 2XL and 3XL. Unisex styles fit relaxed; women's styles are tailored through the waist. Between sizes? Size up for stretch-free poplin. Our <Link href="/guides/scrub-size-guide" className="underline hover:text-white">size guide</Link> has measurements up to 12X. For 13X or 14X, send us your measurements in chat first.</p></div>
         <div><h2 className="font-semibold text-white mb-1">Returns & exchanges</h2><p>Unworn, unwashed items with tags can be returned or exchanged within 14 days of delivery. Extended sizes 4X and up are made to order and final sale. <Link href="/returns" className="underline hover:text-white">Read the full Return & Refund Policy</Link>.</p></div>
         <div><h2 className="font-semibold text-white mb-1">Questions</h2><p>Tap <b className="text-white/85">Need help?</b> on any page for instant answers, or reply to your order confirmation email and our team will help with sizing, order changes and delivery questions.</p></div>
       </div>

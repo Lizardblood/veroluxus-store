@@ -5,6 +5,12 @@ export const RMF = "https://rmfscrubs.com";
 export const DROPSHIP_VARIANT = 50594647933210; // "Drop Ship Service Charge Per Order" $2
 export const EXTRA_SERVICE_VARIANT = 50729920692506; // "Extra payment for services" $1 (neutral-label fee)
 
+/** Bumped whenever products or prices change, so rendered pages refresh. */
+export let catalogVersion = 1;
+export const bumpCatalog = () => { catalogVersion++; };
+/** Called after every successful live sync (search-engine updates). */
+export const afterLiveSync: (() => void)[] = [];
+
 export function pricing() {
   return {
     multiplier: Number(getSetting("markup_multiplier", "2.8")),
@@ -64,12 +70,12 @@ function classify(type: string, title: string) {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-async function getJSON(url: string, tries = 5): Promise<any> {
+async function getJSON(url: string, tries = 5, wait = 4000, timeout = 30_000): Promise<any> {
   for (let i = 0; i < tries; i++) {
-    const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 store-sync" } });
+    const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 store-sync" }, signal: AbortSignal.timeout(timeout) });
     if (r.ok) return r.json();
     if (r.status !== 429 && r.status < 500) throw new Error(`${r.status} ${url}`);
-    await sleep(4000 * (i + 1));
+    if (i < tries - 1) await sleep(wait * (i + 1));
   }
   throw new Error(`gave up ${url}`);
 }
@@ -119,7 +125,9 @@ export async function syncCatalog() {
     const sample = products.find((p: any) => !p.handle.startsWith("option-set-") && p.options?.[0]?.name === "Title");
     const g = sample ? await fetchGpo(sample.handle) : null;
     if (g) gpoCache = g;
-    return ingest(products, best, fresh, "live", gpoCache || seedGpo());
+    const result = ingest(products, best, fresh, "live", gpoCache || seedGpo());
+    afterLiveSync.forEach((f) => { try { f(); } catch (e: any) { console.error("[after-sync]", e.message); } });
+    return result;
   } catch (e: any) {
     setSetting("last_sync_error", JSON.stringify({ at: new Date().toISOString(), error: e.message }));
     throw e;
@@ -188,6 +196,7 @@ function ingest(products: any[], best: any[], fresh: any[], source: string, gpo:
     if (seen.length > 100) sqlite.prepare(`UPDATE products SET available=0 WHERE synced_at <> ?`).run(now);
     const result = { at: now, count: kept.length, duplicatesRemoved: rows.length - kept.length, bestSellers: best.length, ms: Date.now() - started, source };
     setSetting("last_sync", JSON.stringify(result));
+    bumpCatalog();
     return result;
   }
 }
@@ -226,11 +235,13 @@ export function repriceAll() {
       upd.run(JSON.stringify(vs), Math.min(...pool.map((v: any) => v.price)), r.id);
     }
   })();
+  bumpCatalog();
 }
 
 // Live check of one product at RMF before fulfillment (stock + cost drift)
 export async function liveVariant(handle: string, variantId: number) {
-  const p = await getJSON(`${RMF}/products/${handle}.js`);
+  // Quick check while a customer waits. If the supplier is busy the order goes through and is flagged for review.
+  const p = await getJSON(`${RMF}/products/${handle}.js`, 2, 1000, 4000);
   const v = p.variants.find((x: any) => x.id === variantId);
   if (!v) return null;
   return { available: !!v.available, cost: v.price / 100 };

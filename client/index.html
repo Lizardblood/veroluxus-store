@@ -1,17 +1,27 @@
 <!doctype html>
 <html lang="en" class="dark">
   <head>
-    <title>Veroluxus Scrubs | Work in Style. Care with Confidence.</title>
-    <meta name="description" content="Premium medical scrubs, lab coats and nursing uniforms in XXS to 12XL. Work in style, care with confidence." />
     <meta charset="UTF-8" />
+    <script>
+      // Links from before Dec 22, 2026 used /#/page addresses. Send them to the real page.
+      if (location.hash.indexOf("#/") === 0) {
+        var h = location.hash.slice(2).replace(/^[\/\\]+/, "").split("?"), s = location.search.slice(1);
+        var q = [h.slice(1).join("?"), s].filter(Boolean).join("&");
+        location.replace(location.origin + "/" + h[0] + (q ? "?" + q : ""));
+      }
+    </script>
+    <!--head-->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-512.png" />
+    <meta name="theme-color" content="#07050B" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Great+Vibes&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><!--app--></div>
+    <!--data-->
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

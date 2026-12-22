@@ -1,5 +1,6 @@
 import { sqlite } from "./db";
 import { persistOrder } from "./persist";
+import { prettySize } from "@shared/seo";
 import { RMF, DROPSHIP_VARIANT, EXTRA_SERVICE_VARIANT, liveVariant, pricing, logoCostFor, logoPlacements } from "./catalog";
 
 export const STORE_NAME = process.env.STORE_NAME || "Veroluxus Scrubs";
@@ -54,8 +55,8 @@ export function priceCart(items: { productId: number; variantId: number; qty: nu
       if (val.addon) addons.push({ id: val.addon, qty }); else if (val.addCost > 0) manualUpcharge = true;
     }
     const vt = v.options.filter((x: string) => x !== "Default Title").join(" / ");
-    const variantTitle = choices.length ? choices.map((c) => attrs[c.name]).join(" / ") : vt || "One size";
-    lines.push({ productId: p.id, handle: p.handle, variantId: v.id, title: p.title, variantTitle, attrs, addons, manualUpcharge, image: JSON.parse(p.images)[0], qty, price: round(v.price + addPrice), cost: round(v.cost + addCost + logoCostFor(p.category)), baseCost: v.cost, logo: logoPlacements(p.category) });
+    const rawVariant = choices.length ? choices.map((c) => attrs[c.name]).join(" / ") : vt || "One size";
+    lines.push({ productId: p.id, handle: p.handle, variantId: v.id, title: p.title, variantTitle: prettySize(rawVariant), rawVariant, attrs, addons, manualUpcharge, image: JSON.parse(p.images)[0], qty, price: round(v.price + addPrice), cost: round(v.cost + addCost + logoCostFor(p.category)), baseCost: v.cost, logo: logoPlacements(p.category) });
   }
   const subtotal = round(lines.reduce((s, l) => s + l.price * l.qty, 0));
   const pr = pricing();
@@ -115,13 +116,13 @@ export async function onPaid(id: number, sendEmails = true) {
   for (const l of o.items) {
     try {
       const v = await liveVariant(l.handle, l.variantId);
-      if (!v) issues.push(`${l.title} (${l.variantTitle}) no longer listed at RMF`);
+      if (!v) issues.push(`${l.title} (${l.rawVariant || l.variantTitle}) no longer listed at RMF`);
       else {
-        if (!v.available) issues.push(`${l.title} (${l.variantTitle}) is out of stock at RMF`);
+        if (!v.available) issues.push(`${l.title} (${l.rawVariant || l.variantTitle}) is out of stock at RMF`);
         const base = l.baseCost ?? l.cost;
         if (v.cost > base + 0.01) issues.push(`${l.title}: RMF cost rose from $${base.toFixed(2)} to $${v.cost.toFixed(2)}`);
         liveGoods += (v.cost + (l.cost - base)) * l.qty;
-        if (l.manualUpcharge) issues.push(`${l.title} (${l.variantTitle}): RMF charges a size upcharge for this size — confirm it was added at RMF checkout`);
+        if (l.manualUpcharge) issues.push(`${l.title} (${l.rawVariant || l.variantTitle}): RMF charges a size upcharge for this size — confirm it was added at RMF checkout`);
       }
     } catch {
       issues.push(`Could not reach RMF to verify ${l.title}; check before placing`);
@@ -147,7 +148,7 @@ export async function emailRmfDropship(o: any) {
   const owner = cleanEmails(process.env.OWNER_EMAIL);
   const ship = [o.name, o.address1, o.address2, `${o.city}, ${o.state} ${o.zip}`, "United States", o.phone ? `Phone: ${o.phone}` : ""].filter(Boolean).join("\n");
   const items = o.items.map((l: any) => {
-    const a = [l.variantTitle, ...(l.attrs ? Object.entries(l.attrs).map(([k, v]) => `${k}: ${v}`) : [])].filter(Boolean).join(", ");
+    const a = [l.rawVariant || l.variantTitle, ...(l.attrs ? Object.entries(l.attrs).map(([k, v]) => `${k}: ${v}`) : [])].filter(Boolean).join(", ");
     return `- ${l.qty} x ${l.title} (${a})${l.sku ? ` SKU ${l.sku}` : ""}${l.logo?.length ? `\n    Embroidery: ${l.logo.join(" + ")}` : ""}`;
   }).join("\n");
   const subject = `Drop Ship Order #${o.rmf_order} - Process with Blank Labels (Neutral Label)`;
@@ -194,7 +195,7 @@ export async function notify(kind: string, o: any) {
     text = `${lines}${logoNote}\n\nShip to: ${o.name}, ${o.address1} ${o.address2}, ${o.city}, ${o.state} ${o.zip}\n\nPlace at RMF (prefilled cart): ${o.rmf_cart_url}\n\n${o.issues.join("\n")}`;
   } else if (kind === "customer_confirmation") {
     subject = `${STORE_NAME}: order ${o.number} confirmed`;
-    text = `Hi ${o.name.split(" ")[0]},\n\nThanks for your order. We're preparing it now and will email tracking once it ships (usually 3–7 business days).\n\n${lines}\nTotal ${money(o.total)}\n\nTrack anytime with order number ${o.number} and this email at ${SITE}/#/track\n\nQuestions? Reply to this email or chat with us on our site. Unworn items can be returned within 14 days of delivery: ${SITE}/#/returns`;
+    text = `Hi ${o.name.split(" ")[0]},\n\nThanks for your order. We're preparing it now and will email tracking once it ships (usually 3–7 business days).\n\n${lines}\nTotal ${money(o.total)}\n\nTrack anytime with order number ${o.number} and this email at ${SITE}/track\n\nQuestions? Reply to this email or chat with us on our site. Unworn items can be returned within 14 days of delivery: ${SITE}/returns`;
   } else if (kind === "customer_shipped") {
     subject = `${STORE_NAME}: order ${o.number} has shipped`;
     text = `Good news, your order is on the way.\n\nCarrier: ${o.carrier || "—"}\nTracking: ${o.tracking}\n\nOrder ${o.number}\n\nQuestions? Reply to this email or chat with us at ${SITE}`;

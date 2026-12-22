@@ -1,5 +1,6 @@
 import { build as esbuild } from "esbuild";
 import { build as viteBuild } from "vite";
+import path from "node:path";
 import { rm, readFile } from "node:fs/promises";
 
 // server deps to bundle to reduce openat(2) syscalls
@@ -35,6 +36,12 @@ async function buildAll() {
 
   console.log("building client...");
   await viteBuild();
+
+  console.log("building page renderer...");
+  await viteBuild({
+    build: { ssr: "src/entry-server.tsx", outDir: path.resolve("dist/server"), emptyOutDir: true, copyPublicDir: false, rollupOptions: { output: { entryFileNames: "entry-server.mjs" } } },
+    ssr: { noExternal: true },
+  });
 
   console.log("building server...");
   const pkg = JSON.parse(await readFile("package.json", "utf-8"));

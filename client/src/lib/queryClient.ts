@@ -40,17 +40,13 @@ export const getQueryFn: <T>(options: {
     return await res.json();
   };
 
-export const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      queryFn: getQueryFn({ on401: "throw" }),
-      refetchInterval: false,
-      refetchOnWindowFocus: false,
-      staleTime: Infinity,
-      retry: false,
+export function makeQueryClient(data?: [unknown[], unknown][]) {
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { queryFn: getQueryFn({ on401: "throw" }), refetchInterval: false, refetchOnWindowFocus: false, staleTime: Infinity, retry: false },
+      mutations: { retry: false },
     },
-    mutations: {
-      retry: false,
-    },
-  },
-});
+  });
+  data?.forEach(([k, v]) => client.setQueryData(k, v));
+  return client;
+}

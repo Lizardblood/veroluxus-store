@@ -2,12 +2,14 @@ import { Link } from "wouter";
 import { useEffect, useState } from "react";
 import { adsOptedOut, setAdsOptOut } from "@/lib/pixel";
 import { Logo } from "@/components/brand";
+import { useMeta } from "@/lib/meta";
+import { STATIC_META } from "@shared/seo";
 
 export const POLICY_DATE = "December 21, 2026";
 const wrap = "max-w-3xl mx-auto px-4 sm:px-6";
 
-function Doc({ title, intro, children, testid }: { title: string; intro?: string; children: React.ReactNode; testid: string }) {
-  useEffect(() => { document.title = `${title} | Veroluxus Scrubs`; window.scrollTo({ top: 0 }); }, [title]);
+function Doc({ path, title, intro, children, testid }: { path: string; title: string; intro?: string; children: React.ReactNode; testid: string }) {
+  useMeta(STATIC_META[path]);
   return (
     <div className={`${wrap} py-14`} data-testid={testid}>
       <Logo />
@@ -33,7 +35,7 @@ const Contact = () => <>tap <b className="text-white/85">Need help?</b> on any p
 
 export function Returns() {
   return (
-    <Doc testid="page-returns" title="Return & Refund Policy" intro="We want you to love how your scrubs fit and feel. If something isn't right, you can return eligible items within 14 days of delivery.">
+    <Doc path="/returns" testid="page-returns" title="Return & Refund Policy" intro="We want you to love how your scrubs fit and feel. If something isn't right, you can return eligible items within 14 days of delivery.">
       <div className="rounded-2xl ring-1 ring-[#E3B651]/30 bg-[#E3B651]/[0.05] p-5 grid sm:grid-cols-3 gap-4 text-[13px]">
         <div><div className="text-[#F4D47C] font-semibold">14 days</div>from the delivery date to request a return</div>
         <div><div className="text-[#F4D47C] font-semibold">Unworn & unwashed</div>with original tags and packaging</div>
@@ -77,7 +79,7 @@ export function Returns() {
 
 export function Terms() {
   return (
-    <Doc testid="page-terms" title="Terms of Use" intro="These Terms of Use (“Terms”) govern your use of veroluxus.com and any purchase you make from Veroluxus Scrubs (“Veroluxus,” “we,” “us”). By using the site or placing an order, you agree to these Terms. If you don't agree, please don't use the site.">
+    <Doc path="/terms" testid="page-terms" title="Terms of Use" intro="These Terms of Use (“Terms”) govern your use of veroluxus.com and any purchase you make from Veroluxus Scrubs (“Veroluxus,” “we,” “us”). By using the site or placing an order, you agree to these Terms. If you don't agree, please don't use the site.">
       <S h="1. Eligibility and accounts">
         <p>You must be at least 18 years old, or the age of majority where you live, to place an order. You agree to give accurate, current and complete information at checkout and are responsible for anything submitted using your email and order details.</p>
       </S>
@@ -141,7 +143,7 @@ export function Terms() {
 
 export function Privacy() {
   return (
-    <Doc testid="page-privacy" title="Privacy Policy" intro="This policy explains what information Veroluxus Scrubs collects when you visit veroluxus.com or shop with us, how we use it, and the choices you have. We don't sell your personal information for money. We do use advertising tools from Meta, which some state laws treat as “sharing” for targeted advertising, and you can opt out at any time (see section 5).">
+    <Doc path="/privacy" testid="page-privacy" title="Privacy Policy" intro="This policy explains what information Veroluxus Scrubs collects when you visit veroluxus.com or shop with us, how we use it, and the choices you have. We don't sell your personal information for money. We do use advertising tools from Meta, which some state laws treat as “sharing” for targeted advertising, and you can opt out at any time (see section 5).">
       <S h="1. Information we collect">
         <UL items={[
           <><b className="text-white/85">Order information:</b> name, email, phone (optional), shipping address and the items you buy.</>,
@@ -183,8 +185,9 @@ export function Privacy() {
 }
 
 function OptOut() {
-  const gpc = typeof navigator !== "undefined" && (navigator as any).globalPrivacyControl === true;
-  const [out, setOut] = useState(adsOptedOut());
+  const [gpc, setGpc] = useState(false);
+  const [out, setOut] = useState(false);
+  useEffect(() => { setGpc((navigator as any).globalPrivacyControl === true); setOut(adsOptedOut()); }, []);
   return (
     <div className="rounded-xl ring-1 ring-white/10 bg-white/[.03] p-4 flex flex-wrap items-center justify-between gap-3" data-testid="privacy-choices">
       <span className="text-white/80">{out ? (gpc ? "Opted out: your browser sends Global Privacy Control." : "You're opted out of targeted advertising in this browser.") : "Targeted advertising is on in this browser."}</span>

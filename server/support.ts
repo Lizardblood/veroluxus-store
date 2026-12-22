@@ -8,6 +8,8 @@
 import { sqlite, getSetting, setSetting } from "./db";
 import { getOrderByNumber, sendEmail, cleanEmails, STORE_NAME } from "./orders";
 import { pricing } from "./catalog";
+import { prettySize, productPath } from "@shared/seo";
+import { productData } from "./storefront";
 
 const SITE = process.env.SITE_URL || "https://www.veroluxus.com";
 
@@ -16,14 +18,14 @@ export function storeFacts() {
   return {
     store: STORE_NAME,
     shipping: `Ships from our US fulfillment partner. Orders go to fulfillment right after payment and usually arrive within 3–7 business days after dispatch. Exact ship dates are not guaranteed; the tracking email has the carrier estimate. Shipping is $${pr.shippingFee.toFixed(2)}, free on orders over $${pr.freeShipOver}. US addresses only. A tracking number is emailed as soon as the package ships.`,
-    sizing: "Sizes run XXS to 12XL in standard US scrub sizing. Each product page has its own size chart (body measurements). Unisex styles fit relaxed; women's styles are tailored through the waist. Between sizes, size up. Sizes 2XL and above carry a small upcharge shown on the size button.",
-    orderTracking: `Customers can track any order at ${SITE}/#/track with their order number (starts with VX) and the email used at checkout.`,
+    sizing: "Most styles run XXS to 14X in standard US scrub sizing; a few stop earlier. We write 2X, 3X and so on, which is the same as 2XL, 3XL. Most product pages have a size chart (body measurements, up to 12X). For 13X or 14X, collect chest and hip measurements with a hand-off so the team can confirm the fit. Unisex styles fit relaxed; women's styles are tailored through the waist. Between sizes, size up. Some extended sizes carry a small upcharge, shown on the size button.",
+    orderTracking: `Customers can track any order at ${SITE}/track with their order number (starts with VX) and the email used at checkout.`,
     changes: "Cancellations get a full refund only if the order hasn't been sent to our fulfillment partner yet (orders go out quickly). After that, it can't be cancelled or changed and falls under the return policy once delivered. The team must confirm any change, so collect the request with a hand-off right away.",
-    returns: `14-day Return & Refund Policy (full text ${SITE}/#/returns): request within 14 days of delivery. Items must be unworn, unwashed, with tags and original packaging, shipped within 7 days of getting the Return Authorization. Returns need a Return Authorization and address from the team first; unauthorized returns are refused. FINAL SALE (no return or exchange unless defective or wrong): extended sizes 4X and up (made to order), clearance/final sale items, patient gowns, disposables, aprons and opened hygiene items. Refunds go to the original payment within 5 business days after the return is received and inspected (bank may take 5–10 more days). Original shipping is non-refundable, the customer pays return shipping, and a $7.95 return processing fee is deducted from refunds (waived for exchanges and for defective or wrong items). Exchanges for a different size or color of the same style have no fee; the replacement ships after the original is received. Damaged, defective or wrong items: report within 7 days of delivery with photos for a free replacement or full refund. To start any return, exchange or damage claim, collect name, email, order number, item(s) and reason (and photos for damage) and use hand_off; the team replies within 1 business day with next steps. Never approve a refund or exception yourself.`,
+    returns: `14-day Return & Refund Policy (full text ${SITE}/returns): request within 14 days of delivery. Items must be unworn, unwashed, with tags and original packaging, shipped within 7 days of getting the Return Authorization. Returns need a Return Authorization and address from the team first; unauthorized returns are refused. FINAL SALE (no return or exchange unless defective or wrong): extended sizes 4X and up (made to order), clearance/final sale items, patient gowns, disposables, aprons and opened hygiene items. Refunds go to the original payment within 5 business days after the return is received and inspected (bank may take 5–10 more days). Original shipping is non-refundable, the customer pays return shipping, and a $7.95 return processing fee is deducted from refunds (waived for exchanges and for defective or wrong items). Exchanges for a different size or color of the same style have no fee; the replacement ships after the original is received. Damaged, defective or wrong items: report within 7 days of delivery with photos for a free replacement or full refund. To start any return, exchange or damage claim, collect name, email, order number, item(s) and reason (and photos for damage) and use hand_off; the team replies within 1 business day with next steps. Never approve a refund or exception yourself.`,
     customization: "Veroluxus does not offer embroidery, logos, printing or custom text.",
     payment: "Secure checkout through Stripe. All major cards. Prices are in USD.",
     shopping: "Shoppers can simply describe what they want (role, style, color, fabric, fit, size, budget) and you find matches with search_products. Ask one short follow-up only if it truly helps, then recommend 2-4 specific products.",
-    legal: `Terms of Use ${SITE}/#/terms and Privacy Policy ${SITE}/#/privacy. Products are general workwear, not PPE or certified protective gear.`,
+    legal: `Terms of Use ${SITE}/terms and Privacy Policy ${SITE}/privacy. Products are general workwear, not PPE or certified protective gear.`,
     contact: "The team replies by email within 1 business day (Mon–Fri).",
   };
 }
@@ -44,7 +46,7 @@ function lookupOrder(number: string, email: string) {
   return {
     found: true, number: o.number, status: STATUS_TEXT[o.status] || o.status, placedOn: o.created_at.slice(0, 10),
     items: o.items.map((l: any) => `${l.qty} × ${l.title} (${l.variantTitle})`), total: `$${o.total.toFixed(2)}`,
-    carrier: o.carrier || null, tracking: o.tracking || null, trackPage: `${SITE}/#/track`,
+    carrier: o.carrier || null, tracking: o.tracking || null, trackPage: `${SITE}/track`,
   };
 }
 
@@ -63,8 +65,8 @@ function searchProducts(query: string, opts: { category?: string; maxPrice?: num
     .filter((x, i, arr) => arr.findIndex((y) => y.r.title === x.r.title) === i).slice(0, 4);
   return scored.map(({ r }) => {
     const ch = JSON.parse(r.choices || "[]");
-    return { id: r.id, title: r.title, price: r.min_price, category: r.category, image: JSON.parse(r.images)[0], url: `${SITE}/#/product/${r.id}`,
-      colors: ch.find((c: any) => c.name === "Color")?.values.length || 0, sizes: (ch.find((c: any) => c.name === "Size")?.values || []).map((v: any) => v.v) };
+    return { id: r.id, title: r.title, price: r.min_price, category: r.category, image: JSON.parse(r.images)[0], url: `${SITE}${productPath(r)}`,
+      colors: ch.find((c: any) => c.name === "Color")?.values.length || 0, sizes: (ch.find((c: any) => c.name === "Size")?.values || []).map((v: any) => prettySize(v.v)) };
   });
 }
 const STOP = new Set(["the", "and", "for", "with", "you", "have", "any", "show", "want", "need", "looking", "some", "scrub", "scrubs", "do", "can", "what", "are", "your"]);
@@ -73,12 +75,13 @@ function getProduct(id: number) {
   const p = sqlite.prepare("SELECT * FROM products WHERE id=?").get(Number(id)) as any;
   if (!p) return { found: false };
   const ch = JSON.parse(p.choices || "[]");
-  const d = p.details ? JSON.parse(p.details) : null;
+  const clean = productData(p.id)!;
+  const d = clean.details;
   return {
-    found: true, id: p.id, title: p.title, price: p.min_price, available: !!p.available, url: `${SITE}/#/product/${p.id}`,
+    found: true, id: p.id, title: p.title, price: p.min_price, available: !!p.available, url: `${SITE}${productPath(p)}`,
     colors: ch.find((c: any) => c.name === "Color")?.values.map((v: any) => v.v) || [],
-    sizes: (ch.find((c: any) => c.name === "Size")?.values || []).map((v: any) => v.addPrice ? `${v.v} (+$${v.addPrice})` : v.v),
-    features: d?.features?.slice(0, 10) || [], description: d?.intro?.join(" ").slice(0, 600) || p.body?.slice(0, 600),
+    sizes: (ch.find((c: any) => c.name === "Size")?.values || []).map((v: any) => v.addPrice ? `${prettySize(v.v)} (+$${v.addPrice})` : prettySize(v.v)),
+    features: d?.features?.slice(0, 10) || [], description: d?.intro?.join(" ").slice(0, 600) || clean.body.slice(0, 600),
     sizeChart: d?.charts?.[0] ? { head: d.charts[0].head, rows: d.charts[0].rows.slice(0, 20) } : null,
   };
 }

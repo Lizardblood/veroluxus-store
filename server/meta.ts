@@ -23,7 +23,7 @@ export async function capiPurchase(o: any, ctx: Record<string, string> = {}) {
   const body = {
     data: [{
       event_name: "Purchase", event_time: Math.floor(Date.now() / 1000), event_id: o.number, action_source: "website",
-      event_source_url: (process.env.SITE_URL || "https://www.veroluxus.com") + "/#/order/" + o.number, user_data,
+      event_source_url: (process.env.SITE_URL || "https://www.veroluxus.com") + "/order/" + o.number, user_data,
       custom_data: {
         currency: "USD", value: Number(o.subtotal), order_id: o.number, content_type: "product", num_items: items.reduce((s: number, l: any) => s + l.qty, 0),
         content_ids: Array.from(new Set(items.map((l: any) => String(l.productId)))),

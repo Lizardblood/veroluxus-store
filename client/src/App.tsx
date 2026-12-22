@@ -1,32 +1,40 @@
 import { Returns, Terms, Privacy } from "@/pages/legal";
 import { Switch, Route, Router, useLocation } from "wouter";
-import { useEffect } from "react";
-import { useHashLocation } from "wouter/use-hash-location";
-import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { QueryClientProvider, useQuery, type QueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import { CartProvider } from "@/lib/store";
 import { Header, Footer } from "@/components/brand";
 import { Home, Shop, Product, CartDrawer, Checkout, OrderStatus, Track, Policies } from "@/pages/shop";
-import Admin from "@/pages/admin";
+import { Guides, GuidePage } from "@/pages/guides";
 import { SupportChat } from "@/components/support-chat";
-import { useQuery } from "@tanstack/react-query";
 import { initPixel, pageView } from "@/lib/pixel";
-import { useRef } from "react";
+
+const Admin = lazy(() => import("@/pages/admin"));
 
 function AppRouter() {
   const [loc] = useLocation();
   const { data: cfg } = useQuery<any>({ queryKey: ["/api/config"] });
   const first = useRef(true);
+  const back = useRef(false);
   useEffect(() => { initPixel(cfg?.metaPixelId); }, [cfg?.metaPixelId]);
-  useEffect(() => { window.scrollTo({ top: 0 }); if (first.current) first.current = false; else if (!loc.startsWith("/admin")) pageView(); }, [loc]);
+  useEffect(() => { const h = () => { back.current = true; }; window.addEventListener("popstate", h); return () => window.removeEventListener("popstate", h); }, []);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (!back.current) window.scrollTo({ top: 0 }); // Back keeps your place in the list
+    back.current = false;
+    if (!loc.startsWith("/admin")) pageView();
+  }, [loc]);
   return (
     <Switch>
       <Route path="/" component={Home} />
-      <Route path="/shop" component={Shop} />
-      <Route path="/product/:id" component={Product} />
+      <Route path="/shop"><Shop key="shop" /></Route>
+      <Route path="/collections/:slug">{(p) => <Shop key={p.slug} slug={p.slug} />}</Route>
+      <Route path="/product/:id/:slug?">{(p) => <Product key={p.id} id={p.id} />}</Route>
+      <Route path="/guides" component={Guides} />
+      <Route path="/guides/:slug">{(p) => <GuidePage key={p.slug} slug={p.slug} />}</Route>
       <Route path="/checkout" component={Checkout} />
       <Route path="/order/:number" component={OrderStatus} />
       <Route path="/track" component={Track} />
@@ -34,25 +42,32 @@ function AppRouter() {
       <Route path="/returns" component={Returns} />
       <Route path="/terms" component={Terms} />
       <Route path="/privacy" component={Privacy} />
-      <Route path="/admin" component={Admin} />
+      <Route path="/admin"><Suspense fallback={<div className="py-24 text-center text-white/50">Loading…</div>}><Admin /></Suspense></Route>
       <Route component={NotFound} />
     </Switch>
   );
 }
 
-export default function App() {
+/** Chat reads saved messages from the browser, so it appears after the page is attached. */
+function ClientOnly({ children }: { children: React.ReactNode }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => setOn(true), []);
+  return on ? <>{children}</> : null;
+}
+
+export default function App({ client, ssr }: { client: QueryClient; ssr?: { path: string; search: string } }) {
   return (
-    <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={client}>
       <TooltipProvider>
         <CartProvider>
-          <Router hook={useHashLocation}>
+          <Router {...(ssr ? { ssrPath: ssr.path, ssrSearch: ssr.search } : {})}>
             <div className="min-h-screen bg-[#07050B] text-white flex flex-col">
               <Header />
               <main className="flex-1"><AppRouter /></main>
               <Footer />
             </div>
             <CartDrawer />
-            <SupportChat />
+            <ClientOnly><SupportChat /></ClientOnly>
           </Router>
           <Toaster />
         </CartProvider>

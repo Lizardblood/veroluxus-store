@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { ShoppingBag, Search, Menu, X, Truck, ShieldCheck, RotateCcw, Ruler } from "lucide-react";
 import { useState } from "react";
+import { productPath, collectionBySlug } from "@shared/seo";
 import { useCart, money, img, type Card } from "@/lib/store";
 
 /** Vector wordmark: crisp at any size. */
@@ -38,11 +39,11 @@ export function Header() {
   const { count, setOpen } = useCart();
   const [menu, setMenu] = useState(false);
   const nav = [
-    ["Shop all", "/shop"], ["Scrub sets", "/shop?category=Scrub Sets"], ["Women", "/shop?audience=Women"], ["Lab coats", "/shop?category=Lab Coats"], ["Track order", "/track"],
+    ["Shop all", "/shop"], ["Scrub sets", "/collections/scrub-sets"], ["Women", "/collections/womens-scrubs"], ["Lab coats", "/collections/lab-coats"], ["Plus size", "/collections/plus-size-scrubs"], ["Guides", "/guides"], ["Track order", "/track"],
   ];
   return (
     <header className="sticky top-0 z-40 bg-[#07050B]/90 backdrop-blur border-b border-white/5">
-      <div className="gold-bg text-center text-[12px] font-semibold py-1.5 tracking-wide">Free US shipping on orders over $75 · Sizes XXS to 12XL</div>
+      <div className="gold-bg text-center text-[12px] font-semibold py-1.5 tracking-wide">Free US shipping on orders over $75 · Sizes XXS to 14X</div>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <button className="lg:hidden p-2 -ml-2" onClick={() => setMenu(!menu)} aria-label="Menu" data-testid="button-menu">{menu ? <X size={22} /> : <Menu size={22} />}</button>
         <Link href="/" data-testid="link-home"><Logo /></Link>
@@ -68,7 +69,7 @@ export function Header() {
 
 export function ProductCard({ p }: { p: Card }) {
   return (
-    <Link href={`/product/${p.id}`} className="group block" data-testid={`card-product-${p.id}`}>
+    <Link href={productPath(p)} className="group block" data-testid={`card-product-${p.id}`}>
       <div className="relative aspect-[4/5] rounded-xl overflow-hidden product-img ring-1 ring-white/5">
         <img src={img(p.image, 640)} srcSet={`${img(p.image, 400)} 400w, ${img(p.image, 640)} 640w`} sizes="(max-width:640px) 50vw, 25vw" alt={p.title} loading="lazy" className="absolute inset-0 w-full h-full object-contain p-2 transition-opacity duration-500 group-hover:opacity-0" />
         {p.image2 && <img src={img(p.image2, 640)} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-contain p-2 opacity-0 transition-opacity duration-500 group-hover:opacity-100" />}
@@ -93,7 +94,7 @@ export function ProductSkeletons({ n = 8 }: { n?: number }) {
 export function TrustBar() {
   const items = [
     [Truck, "Fast US shipping", "Ships in 3–7 business days"],
-    [Ruler, "XXS to 12XL", "Inclusive sizing for every body"],
+    [Ruler, "XXS to 14X", "Inclusive sizing for every body"],
     [ShieldCheck, "Secure checkout", "Encrypted card payments"],
     [RotateCcw, "Premium fabrics", "Poplin, stretch & microfiber"],
   ] as const;
@@ -112,24 +113,27 @@ export function TrustBar() {
 export function Footer() {
   return (
     <footer className="mt-24 border-t border-white/5 bg-[#06040A]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 grid gap-10 md:grid-cols-4">
-        <div className="md:col-span-2">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 grid gap-10 grid-cols-2 md:grid-cols-5">
+        <div className="col-span-2">
           <Logo />
           <p className="font-script text-2xl text-[#A779F0] mt-4">Work in Style. Care with Confidence.</p>
           <p className="text-sm text-white/50 mt-2 max-w-sm">Premium scrubs and lab coats for nurses, doctors, techs and caregivers. veroluxus.com</p>
         </div>
         <div className="text-sm space-y-2.5">
           <div className="font-display text-[#E3B651] text-xs tracking-[0.2em] mb-3">SHOP</div>
-          <Link href="/shop?category=Scrub Sets" className="block text-white/65 hover:text-white">Scrub sets</Link>
-          <Link href="/shop?category=Tops" className="block text-white/65 hover:text-white">Tops</Link>
-          <Link href="/shop?category=Pants" className="block text-white/65 hover:text-white">Pants</Link>
-          <Link href="/shop?category=Lab Coats" className="block text-white/65 hover:text-white">Lab coats</Link>
+          {["scrub-sets", "scrub-tops", "scrub-pants", "scrub-jackets", "lab-coats", "jogger-scrubs", "plus-size-scrubs"].map((x) => collectionBySlug(x)!).map((c) => <Link key={c.slug} href={`/collections/${c.slug}`} className="block text-white/65 hover:text-white">{c.label}</Link>)}
+        </div>
+        <div className="text-sm space-y-2.5">
+          <div className="font-display text-[#E3B651] text-xs tracking-[0.2em] mb-3">BROWSE</div>
+          {["womens-scrubs", "unisex-scrubs", "kids-scrubs", "stretch-scrubs", "microfiber-scrubs", "poplin-scrubs", "printed-scrubs"].map((x) => collectionBySlug(x)!).map((c) => <Link key={c.slug} href={`/collections/${c.slug}`} className="block text-white/65 hover:text-white">{c.h1}</Link>)}
         </div>
         <div className="text-sm space-y-2.5">
           <div className="font-display text-[#E3B651] text-xs tracking-[0.2em] mb-3">HELP</div>
           <Link href="/track" className="block text-white/65 hover:text-white">Track your order</Link>
           <Link href="/policies" className="block text-white/65 hover:text-white">Shipping & sizing</Link>
           <Link href="/returns" className="block text-white/65 hover:text-white" data-testid="link-returns">Returns & exchanges</Link>
+          <Link href="/guides/scrub-size-guide" className="block text-white/65 hover:text-white" data-testid="link-footer-size-guide">Size guide</Link>
+          <Link href="/guides" className="block text-white/65 hover:text-white">Buying guides</Link>
           <button onClick={() => window.dispatchEvent(new Event("vx:open-chat"))} className="block text-white/65 hover:text-white text-left" data-testid="link-footer-chat">Chat with us</button>
         </div>
       </div>
