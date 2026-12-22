@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useMeta } from "@/lib/meta";
 import { orderEmail, orderHref } from "@/lib/order-email";
 import { Faq } from "@/pages/guides";
+import { Reviews, ReviewOrder, type Review } from "@/components/reviews";
 import NotFound from "@/pages/not-found";
 import { HOME_META, STATIC_META, collectionBySlug, collectionFor, paramsOf, prettySize, productMeta, productsQs, shopHref, shopMeta, sizeName, sizeRange } from "@shared/seo";
 import { guideBySlug } from "@shared/guides";
@@ -34,7 +35,7 @@ function SectionHead({ kicker, title, href }: { kicker: string; title: string; h
 
 // ---------------- Home ----------------
 export function Home() {
-  const { data } = useQuery<{ trending: Card[]; fresh: Card[]; total: number; categories: { name: string; count: number; from: number; image: string }[] }>({ queryKey: ["/api/home"] });
+  const { data } = useQuery<{ reviews?: Review[]; trending: Card[]; fresh: Card[]; total: number; categories: { name: string; count: number; from: number; image: string }[] }>({ queryKey: ["/api/home"] });
   useMeta(HOME_META);
   return (
     <div>
@@ -44,7 +45,7 @@ export function Home() {
             <div className="text-[11px] tracking-[0.35em] uppercase text-[#A779F0]">Premium medical apparel</div>
             <h1 className="font-display font-semibold text-[34px] leading-[1.08] sm:text-5xl lg:text-[58px] mt-4 gold-text">Dressed for<br className="hidden sm:block" /> the long shift.</h1>
             <p className="font-script text-3xl sm:text-4xl text-[#A779F0] mt-4">Work in Style. Care with Confidence.</p>
-            <p className="text-white/65 mt-5 max-w-md mx-auto lg:mx-0 leading-relaxed">Scrubs, jogger sets and lab coats in poplin, stretch and microfiber. 37 colors, 50+ prints, sizes XXS to 14X.</p>
+            <p className="text-white/65 mt-5 max-w-md mx-auto lg:mx-0 leading-relaxed">Scrubs, jogger sets and lab coats in poplin, stretch and microfiber. 36 colors, 50+ prints, sizes XXS to 14X.</p>
             <div className="flex flex-wrap gap-3 mt-8 justify-center lg:justify-start">
               <Link href="/shop" className={goldBtn} data-testid="button-shop-now">Shop the collection <ArrowRight size={17} /></Link>
               <Link href="/collections/scrub-sets" className={ghostBtn} data-testid="button-shop-sets">Scrub sets</Link>
@@ -92,7 +93,7 @@ export function Home() {
             <Link href="/collections/stretch-scrubs" className={`${goldBtn} mt-7`}>Explore stretch scrubs <ArrowRight size={17} /></Link>
           </div>
           <div className="grid grid-cols-3 gap-3 text-center">
-            {[["37", "Solid colors"], ["50+", "Prints"], ["14X", "Extended sizes"]].map(([n, l]) => (
+            {[["36", "Solid colors"], ["50+", "Prints"], ["14X", "Extended sizes"]].map(([n, l]) => (
               <div key={l} className="rounded-2xl bg-black/30 ring-1 ring-white/10 py-6"><div className="font-display text-2xl sm:text-3xl gold-text">{n}</div><div className="text-[11px] text-white/60 mt-1 uppercase tracking-wider">{l}</div></div>
             ))}
           </div>
@@ -105,6 +106,7 @@ export function Home() {
           {data ? data.fresh.map((p) => <ProductCard key={p.id} p={p} />) : <ProductSkeletons />}
         </div>
       </section>
+      <div className={wrap}><Reviews list={data?.reviews} title="From verified buyers" showProduct /></div>
     </div>
   );
 }
@@ -197,7 +199,7 @@ export function Shop({ slug }: { slug?: string }) {
 // ---------------- Product ----------------
 type ChoiceVal = { v: string; hex?: string; addPrice: number };
 type Details = { intro: string[]; features: string[]; charts: { head: string[]; rows: string[][] }[]; care: string[] };
-type Detail = Card & { body: string; images: string[]; options: { name: string; values: string[] }[]; variants: { id: number; options: string[]; price: number; available: boolean }[]; choices: { name: string; values: ChoiceVal[] }[]; details: Details | null; related: Card[] };
+type Detail = Card & { reviews?: Review[]; logoCopy?: boolean; body: string; images: string[]; options: { name: string; values: string[] }[]; variants: { id: number; options: string[]; price: number; available: boolean }[]; choices: { name: string; values: ChoiceVal[] }[]; details: Details | null; related: Card[] };
 
 /** Swipeable gallery: native scroll-snap (touch/trackpad swipe), arrows, dots, thumbnails, fullscreen view. */
 function Gallery({ images, title }: { images: string[]; title: string }) {
@@ -302,7 +304,7 @@ function ProductDetails({ d, fallback, sizes = [] }: { d: Details | null; fallba
               <tbody>{chart.rows.map((r, ri) => <tr key={ri} className="border-t border-white/[0.06] odd:bg-white/[0.015]">{r.map((c, ci) => <td key={ci} className={`px-3.5 py-2 ${ci === 0 ? "font-semibold text-[#F4D47C] sticky left-0 bg-[#0D0A12]" : "text-center text-white/70"}`}>{c}</td>)}</tr>)}</tbody>
             </table>
           </div>
-          <p className="text-xs text-white/45 mt-2">Body measurements. Between sizes? We recommend sizing up.{sizes.some((s) => /^1[34]X/.test(s)) && !chart.rows.some((r) => /^1[34]X/.test(sizeName(r[0]))) ? " For 13X or 14X, send us your measurements in chat before you order." : ""}</p>
+          <p className="text-xs text-white/45 mt-2">Body measurements. Between sizes? We recommend sizing up.{sizes.some((s) => /^1[34]X/.test(s)) && !chart.rows.some((r) => /^1[34]X/.test(sizeName(r[0]))) ? " The chart stops at 12X. For 13X or 14X, send us your chest and hip measurements before you order so we can confirm the fit." : ""}</p>
         </div>
       )}
       {d.care.length > 0 && (
@@ -416,6 +418,7 @@ export function Product({ id }: { id: string }) {
               {!variant?.available ? "Sold out" : choices.some((c) => !attrs[c.name]) ? `Select ${choices.filter((c) => !attrs[c.name]).map((c) => c.name.toLowerCase()).join(" & ")}` : `Add to bag · ${money(unitPrice * qty)}`}
             </button>
           </div>
+          {data.logoCopy && <p className="mt-7 text-sm text-white/80 leading-relaxed" data-testid="text-logo-copy"><b className="text-white">Finished with the Veroluxus logo.</b> Embroidered at the left chest, with our monogram stitched on the pants.</p>}
           <ul className="mt-7 space-y-2.5 text-sm text-white/70">
             <li className="flex gap-2.5"><Truck size={17} className="text-[#E3B651] shrink-0" /> Ships from our US partner in 3–7 business days</li>
             <li className="flex gap-2.5"><Lock size={17} className="text-[#E3B651] shrink-0" /> Secure, encrypted checkout</li>
@@ -424,6 +427,7 @@ export function Product({ id }: { id: string }) {
           <ProductDetails sizes={(choices.find((c) => c.name === "Size")?.values || []).map((v) => sizeName(v.v))} d={data.details} fallback={data.body} />
         </div>
       </div>
+      <Reviews list={data.reviews} />
       {data.related.length > 0 && (
         <section className="pt-20"><SectionHead kicker="Complete the look" title="You may also like" />
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-8">{data.related.map((p) => <ProductCard key={p.id} p={p} />)}</div>
@@ -638,6 +642,7 @@ export function OrderStatus() {
         <div className="gold-line my-4" />
         <div className="flex justify-between font-semibold"><span>Total</span><span className="text-[#E3B651]">{money(data.total)}</span></div>
       </div>
+      <ReviewOrder data={data} email={email} />
       <p className="text-sm text-white/55 text-center mt-6">We'll email you tracking as soon as your order ships, usually within 3–7 business days.</p>
       <div className="text-center mt-6"><Link href="/shop" className={ghostBtn}>Continue shopping</Link></div>
     </div>

@@ -3,18 +3,18 @@ import { useEffect, useState } from "react";
 import { adsOptedOut, setAdsOptOut } from "@/lib/pixel";
 import { Logo } from "@/components/brand";
 import { useMeta } from "@/lib/meta";
-import { STATIC_META } from "@shared/seo";
+import { CARE_EMAIL, STATIC_META } from "@shared/seo";
 
 export const POLICY_DATE = "December 21, 2026";
 const wrap = "max-w-3xl mx-auto px-4 sm:px-6";
 
-function Doc({ path, title, intro, children, testid }: { path: string; title: string; intro?: string; children: React.ReactNode; testid: string }) {
+function Doc({ path, title, intro, children, testid, date = POLICY_DATE }: { date?: string; path: string; title: string; intro?: string; children: React.ReactNode; testid: string }) {
   useMeta(STATIC_META[path]);
   return (
     <div className={`${wrap} py-14`} data-testid={testid}>
       <Logo />
       <h1 className="font-display text-2xl sm:text-3xl gold-text mt-8">{title}</h1>
-      <p className="text-xs text-white/45 mt-2">Effective {POLICY_DATE}</p>
+      <p className="text-xs text-white/45 mt-2">Effective {date}</p>
       {intro && <p className="text-[15px] text-white/75 leading-relaxed mt-6">{intro}</p>}
       <div className="legal mt-8 space-y-8 text-sm text-white/70 leading-relaxed">{children}</div>
       <div className="gold-line mt-12" />
@@ -31,7 +31,7 @@ const S = ({ h, children }: { h: string; children: React.ReactNode }) => (
   <section><h2 className="font-semibold text-white text-[15px] mb-2">{h}</h2><div className="space-y-3">{children}</div></section>
 );
 const UL = ({ items }: { items: React.ReactNode[] }) => <ul className="list-disc pl-5 space-y-1.5 marker:text-[#E3B651]">{items.map((x, i) => <li key={i}>{x}</li>)}</ul>;
-const Contact = () => <>tap <b className="text-white/85">Need help?</b> on any page to chat with us, or reply to any order email from Veroluxus</>;
+const Contact = () => <>tap <b className="text-white/85">Need help?</b> on any page to chat with us, use our <Link href="/contact" className="underline hover:text-white">contact form</Link>, email <a href={`mailto:${CARE_EMAIL}`} className="underline hover:text-white break-all">{CARE_EMAIL}</a>, or reply to any order email from Veroluxus</>;
 
 export function Returns() {
   return (
@@ -143,22 +143,23 @@ export function Terms() {
 
 export function Privacy() {
   return (
-    <Doc path="/privacy" testid="page-privacy" title="Privacy Policy" intro="This policy explains what information Veroluxus Scrubs collects when you visit veroluxus.com or shop with us, how we use it, and the choices you have. We don't sell your personal information for money. We do use advertising tools from Meta, which some state laws treat as “sharing” for targeted advertising, and you can opt out at any time (see section 5).">
+    <Doc date="December 22, 2026" path="/privacy" testid="page-privacy" title="Privacy Policy" intro="This policy explains what information Veroluxus Scrubs collects when you visit veroluxus.com or shop with us, how we use it, and the choices you have. We don't sell your personal information for money. We do use advertising tools from Meta, which some state laws treat as “sharing” for targeted advertising, and you can opt out at any time (see section 5).">
       <S h="1. Information we collect">
         <UL items={[
           <><b className="text-white/85">Order information:</b> name, email, phone (optional), shipping address and the items you buy.</>,
           <><b className="text-white/85">Payment information:</b> handled directly by Stripe. We receive confirmation of payment, not your full card number.</>,
-          <><b className="text-white/85">Customer care:</b> messages you send through our chat or by email, and any details you share so we can help.</>,
+          <><b className="text-white/85">Customer care:</b> messages you send through our chat, contact form or email, and any details you share so we can help.</>,
+          <><b className="text-white/85">Email list and reviews:</b> your email address if you sign up for updates, and the rating and comments you choose to leave. Published reviews show your first name.</>,
           <><b className="text-white/85">Technical information:</b> IP address, browser type and basic request logs our hosting provider records for security and reliability. We also record your agreement to our Terms at checkout.</>,
           <><b className="text-white/85">Browsing and advertising information:</b> through the Meta Pixel, pages you view, products you look at or add to your bag, when you start checkout and when you complete a purchase (order number, product IDs, number of items and order value), along with cookie and device identifiers.</>,
         ]} />
       </S>
       <S h="2. How we use it">
-        <UL items={["To process, fulfill, ship and track your order, and to send order and shipping emails.", "To answer your questions and handle returns, exchanges and support requests.", "To measure and improve our ads on Facebook and Instagram, and to show our ads to people likely to be interested, including people who visited our site.", "To prevent fraud, secure the site and enforce our Terms.", "To comply with legal, tax and accounting obligations."]} />
+        <UL items={["To process, fulfill, ship and track your order, and to send order and shipping emails.", "To answer your questions and handle returns, exchanges and support requests.", "To send new arrivals and offers if you sign up for them, and to publish reviews you submit.", "To measure and improve our ads on Facebook and Instagram, and to show our ads to people likely to be interested, including people who visited our site.", "To prevent fraud, secure the site and enforce our Terms.", "To comply with legal, tax and accounting obligations."]} />
       </S>
       <S h="3. Who we share it with">
         <p>We share information only with service providers who help us run the store, and only as needed:</p>
-        <UL items={["Our fulfillment partner and shipping carriers, who receive your name, shipping address and phone number to deliver your order.", "Stripe, for payment processing and fraud prevention.", "Our email provider, to send order and support emails.", "Our hosting and database providers, which store order and site data.", "Artificial intelligence providers that power our customer care chat. They process chat messages to generate replies, and we configure them not to store conversations for training where that option is offered.", <>Meta Platforms, Inc. (Facebook and Instagram), for advertising and measurement. The Meta Pixel sends browsing and purchase events from your browser. After a purchase, our server may also send the purchase event to Meta through its Conversions API, with your email, phone, name and city, state and ZIP <b className="text-white/85">hashed</b> (converted to an unreadable code) so Meta can match it to an account. Meta uses this under its own <a href="https://www.facebook.com/privacy/policy/" target="_blank" rel="noreferrer" className="underline hover:text-white">Privacy Policy</a>.</>]} />
+        <UL items={["Our fulfillment partner and shipping carriers, who receive your name, shipping address and phone number to deliver your order.", "Stripe, for payment processing and fraud prevention.", "Our email provider, to send order and support emails.", "Our hosting and database providers, which store order and site data.", "Business assistant and email tools, including AI-assisted ones, that help our team follow orders and customer messages. They receive order details, contact and shipping information and customer care messages, but never card numbers.", "Artificial intelligence providers that power our customer care chat. They process chat messages to generate replies, and we configure them not to store conversations for training where that option is offered.", <>Meta Platforms, Inc. (Facebook and Instagram), for advertising and measurement. The Meta Pixel sends browsing and purchase events from your browser. After a purchase, our server may also send the purchase event to Meta through its Conversions API, with your email, phone, name and city, state and ZIP <b className="text-white/85">hashed</b> (converted to an unreadable code) so Meta can match it to an account. Meta uses this under its own <a href="https://www.facebook.com/privacy/policy/" target="_blank" rel="noreferrer" className="underline hover:text-white">Privacy Policy</a>.</>]} />
         <p>We may also disclose information if required by law, to protect our rights or customers, or as part of a sale or transfer of the business.</p>
       </S>
       <S h="4. Cookies, pixels and storage">
@@ -172,13 +173,13 @@ export function Privacy() {
         <p>We keep order records as long as needed for fulfillment, returns, accounting and legal requirements, and support conversations as long as needed to resolve your request. We use encryption in transit (HTTPS), access controls and reputable providers to protect your information. No method of transmission or storage is completely secure.</p>
       </S>
       <S h="7. Your rights">
-        <p>You can ask to access, correct or delete your personal information, opt out of targeted advertising or “sharing” (section 5), or opt out of non-order marketing emails (we don't send marketing emails today). Depending on where you live, including California, Virginia, Colorado, Connecticut, Maryland and other states, you may have additional rights under state privacy laws. We won't discriminate against you for using them. To make a request, {<Contact />}. We'll verify the request using your order email.</p>
+        <p>You can ask to access, correct or delete your personal information, opt out of targeted advertising or “sharing” (section 5), or opt out of marketing emails, which we send only if you sign up for them. Depending on where you live, including California, Virginia, Colorado, Connecticut, Maryland and other states, you may have additional rights under state privacy laws. We won't discriminate against you for using them. To make a request, {<Contact />}. We'll verify the request using your order email.</p>
       </S>
       <S h="8. Children">
         <p>Our site is meant for adults and isn't directed to children under 13. We don't knowingly collect their personal information.</p>
       </S>
       <S h="9. Changes">
-        <p>We may update this policy. The effective date at the top shows when it last changed. This version adds the Meta Pixel and Conversions API and your opt-out choice.</p>
+        <p>We may update this policy. The effective date at the top shows when it last changed. This version adds our email list, customer reviews, contact form and the tools that help us manage orders and messages.</p>
       </S>
     </Doc>
   );

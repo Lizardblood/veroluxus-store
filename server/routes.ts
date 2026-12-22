@@ -6,6 +6,8 @@ import { bumpCatalog, syncCatalog, startSyncSchedule, pricing, repriceAll } from
 import { chat, listTickets, setTicketStatus, aiEnabled } from "./support";
 import { pixelId, capiReady, capiPurchase } from "./meta";
 import { configData, homeData, productsData, productData } from "./storefront";
+import { emberRoutes, emitOrder, recordRefund } from "./ember";
+import { communityRoutes, reviewedProducts } from "./community";
 import { seoRoutes, seoOverview, runSeo, noteSearch, setVerification } from "./seo";
 import { priceCart, createOrder, getOrder, getOrderByNumber, updateOrder, onPaid, notify, sendEmail, cleanEmail, parseOrder, STORE_NAME, addLog, emailRmfDropship, POLICY_VERSION } from "./orders";
 
@@ -51,6 +53,8 @@ async function stripe(path: string, params?: Record<string, string>) {
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
   startSyncSchedule();
   seoRoutes(app);
+  emberRoutes(app, admin, STRIPE_KEY ? (p) => stripe(p) : null);
+  communityRoutes(app, admin);
 
   app.get("/api/health", (_q, r) => r.json({ ok: true }));
   app.get("/api/config", (_req, res) => { res.json(configData()); });
@@ -79,6 +83,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const priced = priceCart(parsed.data.items);
       const order = createOrder(parsed.data, priced, STRIPE_KEY ? "stripe" : "test");
       addLog(order.id, `Customer agreed to Terms of Use & Return Policy (${POLICY_VERSION}) from IP ${String(req.headers["x-forwarded-for"] || req.ip || "").split(",")[0].trim()}`);
+      emitOrder("order.created", order);
       if (!STRIPE_KEY) return res.json({ orderId: order.id, number: order.number, mode: "test" });
       const base = SITE_URL || req.headers.origin || "";
       const params: Record<string, string> = {
@@ -125,6 +130,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.post("/api/stripe/webhook", async (req, res) => {
     try {
       const sessionId = req.body?.data?.object?.id;
+      if (req.body?.type === "charge.refunded" && sessionId && STRIPE_KEY) { await recordRefund((p) => stripe(p), String(sessionId)); return res.json({ ok: true }); }
       if (req.body?.type !== "checkout.session.completed" || !sessionId) return res.json({ ok: true });
       const s = await stripe(`checkout/sessions/${sessionId}`);
       const o = getOrder(Number(s.client_reference_id));
@@ -141,7 +147,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (o.status === "pending_payment" && o.stripe_session && STRIPE_KEY) {
       try { const s = await stripe(`checkout/sessions/${o.stripe_session}`); if (s.payment_status === "paid") o = await paidWithCapi(o.id, s); } catch {}
     }
-    res.json({ number: o.number, status: o.status, items: o.items.map(({ cost, handle, baseCost, logo, addons, manualUpcharge, rawVariant, ...l }: any) => l), subtotal: o.subtotal, shipping: o.shipping, total: o.total, tracking: o.tracking, carrier: o.carrier, created_at: o.created_at, name: o.name, city: o.city, state: o.state, mode: o.payment_mode, id: o.id });
+    res.json({ number: o.number, status: o.status, items: o.items.map(({ cost, handle, baseCost, logo, addons, manualUpcharge, rawVariant, ...l }: any) => l), subtotal: o.subtotal, shipping: o.shipping, total: o.total, tracking: o.tracking, carrier: o.carrier, created_at: o.created_at, name: o.name, city: o.city, state: o.state, mode: o.payment_mode, id: o.id, reviewed: reviewedProducts(o.number) });
   });
 
   // ---------- Owner admin ----------
@@ -239,6 +245,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     else if (action === "shipped") {
       if (!tracking) return res.status(400).json({ message: "Tracking number required" });
       o = updateOrder(id, { status: "shipped", tracking, carrier: carrier || "USPS" }, `Shipped: ${carrier || "USPS"} ${tracking}`);
+      emitOrder("order.shipped", o, `${o.number}|${o.carrier}|${o.tracking}`);
       await notify("customer_shipped", o);
     }
     else if (action === "delivered") o = updateOrder(id, { status: "delivered" }, "Marked delivered");

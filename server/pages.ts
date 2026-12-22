@@ -77,7 +77,7 @@ export function resolvePage(path: string, search: string): Page {
     if (!g) return notFound();
     return page({ meta: guideMeta(g), ld: [crumbs([["Home", "/"], ["Guides", "/guides"], [g.h1, `/guides/${g.slug}`]]), { "@type": "Article", headline: g.h1, description: g.description, dateModified: g.updated, datePublished: g.published || g.updated, url: abs(`/guides/${g.slug}`), image: abs("/og.jpg"), author: { "@id": abs("/#org") }, publisher: { "@id": abs("/#org") } }, ...faqLd(g.faq)] });
   }
-  if (STATIC_META[path]) return page({ meta: STATIC_META[path], ssr: path !== "/admin" && path !== "/checkout", ld: path === "/guides" ? [crumbs([["Home", "/"], ["Guides", "/guides"]]), { "@type": "ItemList", itemListElement: GUIDES.map((g, i) => ({ "@type": "ListItem", position: i + 1, url: abs(`/guides/${g.slug}`), name: g.h1 })) }] : [] });
+  if (STATIC_META[path]) return page({ meta: STATIC_META[path], ssr: path !== "/admin" && path !== "/staff" && path !== "/checkout", ld: path === "/guides" ? [crumbs([["Home", "/"], ["Guides", "/guides"]]), { "@type": "ItemList", itemListElement: GUIDES.map((g, i) => ({ "@type": "ListItem", position: i + 1, url: abs(`/guides/${g.slug}`), name: g.h1 })) }] : [] });
   if (/^\/order\/[^/]+$/.test(path)) return page({ meta: { path, noindex: true, title: `Your order | ${SITE_NAME}`, description: "Order status." }, ssr: false });
   return notFound();
 }

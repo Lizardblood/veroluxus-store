@@ -1,6 +1,7 @@
 import { sqlite } from "./db";
 import { persistOrder } from "./persist";
-import { prettySize } from "@shared/seo";
+import { prettySize, CARE_EMAIL } from "@shared/seo";
+import { emitOrder } from "./ember";
 import { RMF, DROPSHIP_VARIANT, EXTRA_SERVICE_VARIANT, liveVariant, pricing, logoCostFor, logoPlacements } from "./catalog";
 
 export const STORE_NAME = process.env.STORE_NAME || "Veroluxus Scrubs";
@@ -111,6 +112,7 @@ export function buildRmfCartUrl(o: any) {
 /** Runs automatically when payment clears: live stock/cost check at RMF, margin check, cart link, notifications. */
 export async function onPaid(id: number, sendEmails = true) {
   let o = updateOrder(id, { status: "paid" }, "Payment confirmed");
+  if (sendEmails) emitOrder("order.paid", o);
   const issues: string[] = [];
   let liveGoods = 0;
   for (const l of o.items) {
@@ -139,7 +141,9 @@ export async function onPaid(id: number, sendEmails = true) {
 
 export const POLICY_VERSION = "2026-12-21";
 /** Where customer replies go (orders@ cannot receive mail): SUPPORT_EMAIL, else the first OWNER_EMAIL address. */
-export const supportReplyTo = () => cleanEmails(process.env.SUPPORT_EMAIL)[0] || cleanEmails(process.env.OWNER_EMAIL)[0] || undefined;
+export const supportReplyTo = () => Array.from(new Set([cleanEmails(process.env.SUPPORT_EMAIL)[0] || cleanEmails(process.env.OWNER_EMAIL)[0], CARE_EMAIL].filter(Boolean)));
+/** Hidden extra copy for the customer-care inbox, unless it already receives the message. */
+export const careBcc = (already: string[] = []) => (already.some((e) => e.toLowerCase() === CARE_EMAIL) ? [] : [CARE_EMAIL]);
 
 /** RMF's drop-ship procedure: after placing the order on rmfscrubs.com, email info@rmfscrubs.com so they ship
  *  it on our behalf with a neutral (no RMF) label. Sent automatically when the owner marks an order placed. */
@@ -199,8 +203,11 @@ export async function notify(kind: string, o: any) {
   } else if (kind === "customer_shipped") {
     subject = `${STORE_NAME}: order ${o.number} has shipped`;
     text = `Good news, your order is on the way.\n\nCarrier: ${o.carrier || "—"}\nTracking: ${o.tracking}\n\nOrder ${o.number}\n\nQuestions? Reply to this email or chat with us at ${SITE}`;
+  } else if (kind === "customer_refunded") {
+    subject = `${STORE_NAME}: refund for order ${o.number}`;
+    text = `Hi ${o.name.split(" ")[0]},\n\nWe've issued a refund of ${money(o.refund_amount)} for order ${o.number}. It goes back to your original payment method, and your bank may take 5–10 business days to show it.\n\nQuestions? Reply to this email or chat with us at ${SITE}`;
   }
-  const r = await sendEmail({ to, subject, text, ...(kind.startsWith("customer") ? { replyTo: supportReplyTo() } : {}) });
+  const r = await sendEmail({ to, subject, text, ...(kind.startsWith("customer") ? { replyTo: supportReplyTo(), bcc: careBcc(cleanEmails(to)) } : {}) });
   addLog(o.id, r.ok ? `Email sent: ${kind}` : `Email failed: ${kind} (${r.error})`);
 }
 
@@ -210,14 +217,14 @@ export function cleanEmails(raw?: string | null): string[] {
   return Array.from(new Set((raw || "").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g) || []));
 }
 export const cleanEmail = (raw?: string | null) => cleanEmails(raw).join(",");
-export async function sendEmail(m: { to: string; subject: string; text: string; html?: string; replyTo?: string; cc?: string[] }) {
+export async function sendEmail(m: { to: string; subject: string; text: string; html?: string; replyTo?: string | string[]; cc?: string[]; bcc?: string[] }) {
   const key = process.env.RESEND_API_KEY?.trim();
   const from = process.env.EMAIL_FROM?.trim();
   if (!key || !from) return { ok: false, error: "RESEND_API_KEY or EMAIL_FROM missing" };
   try {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: cleanEmails(m.to).length ? cleanEmails(m.to) : m.to, subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}), ...(m.replyTo ? { reply_to: m.replyTo } : {}), ...(m.cc?.length ? { cc: m.cc } : {}) }),
+      body: JSON.stringify({ from, to: cleanEmails(m.to).length ? cleanEmails(m.to) : m.to, subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}), ...(m.replyTo?.length ? { reply_to: m.replyTo } : {}), ...(m.cc?.length ? { cc: m.cc } : {}), ...(m.bcc?.length ? { bcc: m.bcc } : {}) }),
     });
     const body: any = await r.json().catch(() => ({}));
     if (!r.ok) { console.error("[email] resend error", r.status, body?.message); return { ok: false, error: `${r.status} ${body?.message || body?.name || "error"}` }; }

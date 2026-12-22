@@ -6,10 +6,11 @@
  * Policies come from STORE_FACTS only, so the assistant never invents terms.
  */
 import { sqlite, getSetting, setSetting } from "./db";
-import { getOrderByNumber, sendEmail, cleanEmails, STORE_NAME } from "./orders";
+import { getOrderByNumber, sendEmail, cleanEmails, careBcc, supportReplyTo, STORE_NAME } from "./orders";
+import { emit } from "./ember";
 import { pricing } from "./catalog";
-import { prettySize, productPath } from "@shared/seo";
-import { productData } from "./storefront";
+import { prettySize, productPath, CARE_EMAIL } from "@shared/seo";
+import { productData, logoCopyOn } from "./storefront";
 
 const SITE = process.env.SITE_URL || "https://www.veroluxus.com";
 
@@ -22,11 +23,11 @@ export function storeFacts() {
     orderTracking: `Customers can track any order at ${SITE}/track with their order number (starts with VX) and the email used at checkout.`,
     changes: "Cancellations get a full refund only if the order hasn't been sent to our fulfillment partner yet (orders go out quickly). After that, it can't be cancelled or changed and falls under the return policy once delivered. The team must confirm any change, so collect the request with a hand-off right away.",
     returns: `14-day Return & Refund Policy (full text ${SITE}/returns): request within 14 days of delivery. Items must be unworn, unwashed, with tags and original packaging, shipped within 7 days of getting the Return Authorization. Returns need a Return Authorization and address from the team first; unauthorized returns are refused. FINAL SALE (no return or exchange unless defective or wrong): extended sizes 4X and up (made to order), clearance/final sale items, patient gowns, disposables, aprons and opened hygiene items. Refunds go to the original payment within 5 business days after the return is received and inspected (bank may take 5–10 more days). Original shipping is non-refundable, the customer pays return shipping, and a $7.95 return processing fee is deducted from refunds (waived for exchanges and for defective or wrong items). Exchanges for a different size or color of the same style have no fee; the replacement ships after the original is received. Damaged, defective or wrong items: report within 7 days of delivery with photos for a free replacement or full refund. To start any return, exchange or damage claim, collect name, email, order number, item(s) and reason (and photos for damage) and use hand_off; the team replies within 1 business day with next steps. Never approve a refund or exception yourself.`,
-    customization: "Veroluxus does not offer embroidery, logos, printing or custom text.",
+    customization: logoCopyOn() ? "Some Veroluxus pieces come with our own stitched Veroluxus logo, noted on the product page. We do not offer custom embroidery, customer logos, printing or custom text." : "Veroluxus does not offer embroidery, logos, printing or custom text.",
     payment: "Secure checkout through Stripe. All major cards. Prices are in USD.",
     shopping: "Shoppers can simply describe what they want (role, style, color, fabric, fit, size, budget) and you find matches with search_products. Ask one short follow-up only if it truly helps, then recommend 2-4 specific products.",
     legal: `Terms of Use ${SITE}/terms and Privacy Policy ${SITE}/privacy. Products are general workwear, not PPE or certified protective gear.`,
-    contact: "The team replies by email within 1 business day (Mon–Fri).",
+    contact: `Email ${CARE_EMAIL} or use the contact form at ${SITE}/contact. The team replies by email within 1 business day (Mon–Fri).`,
   };
 }
 
@@ -91,17 +92,19 @@ export function listTickets(): Ticket[] { try { return JSON.parse(getSetting("su
 export function setTicketStatus(id: string, status: "open" | "closed") {
   const t = listTickets().map((x) => (x.id === id ? { ...x, status } : x)); setSetting("support_tickets", JSON.stringify(t));
 }
-async function handOff(a: { name?: string; email: string; order?: string; topic?: string; message: string }, transcript: string) {
+export async function handOff(a: { name?: string; email: string; order?: string; topic?: string; message: string }, transcript: string) {
   const email = cleanEmails(a.email)[0];
   if (!email) return { ok: false, note: "A valid email is required so the team can reply." };
   const t: Ticket = { id: "T" + Date.now().toString(36).toUpperCase(), at: new Date().toISOString(), name: a.name || "", email, order: a.order, topic: a.topic || "General", message: a.message, transcript: transcript.slice(-6000), status: "open" };
   setSetting("support_tickets", JSON.stringify([t, ...listTickets()].slice(0, 500)));
+  emit("customer.message", t.id, { message: { id: t.id, topic: t.topic, order_number: t.order || null, message: t.message, transcript: t.transcript }, customer: { name: t.name || null, email: t.email } });
   const owners = cleanEmails(process.env.OWNER_EMAIL);
-  if (owners.length) {
-    await sendEmail({ to: owners.join(","), replyTo: email, subject: `Support ${t.id}: ${t.topic}${t.order ? ` (${t.order})` : ""} — ${t.name || email}`,
+  if (!owners.length) owners.push(CARE_EMAIL);
+  {
+    await sendEmail({ to: owners.join(","), bcc: careBcc(owners), replyTo: email, subject: `Support ${t.id}: ${t.topic}${t.order ? ` (${t.order})` : ""} — ${t.name || email}`,
       text: `${t.message}\n\nCustomer: ${t.name} <${email}>${t.order ? `\nOrder: ${t.order}` : ""}\n\nReply to this email to answer the customer directly.\n\n--- Chat transcript ---\n${t.transcript}` });
   }
-  await sendEmail({ to: email, subject: `${STORE_NAME}: we received your message (${t.id})`,
+  await sendEmail({ to: email, replyTo: supportReplyTo(), subject: `${STORE_NAME}: we received your message (${t.id})`,
     text: `Hi${t.name ? " " + t.name.split(" ")[0] : ""},\n\nThanks for reaching out. Our team has your message and will reply to this email within 1 business day.\n\nYour message:\n${t.message}\n\nReference: ${t.id}` });
   return { ok: true, ticket: t.id, note: "Team notified; customer gets an email confirmation and a reply within 1 business day." };
 }
@@ -119,7 +122,7 @@ Rules:
 - For product questions call search_products or get_product and recommend specific items. Products you return are shown to the customer as cards, so do not paste URLs for them.
 - For returns, exchanges, damaged/wrong items, cancellations, address changes, billing problems, complaints, or anything you cannot resolve: collect name, email, order number (if any) and a clear description, then call hand_off. Confirm the team will reply by email within 1 business day.
 - If the customer is upset, acknowledge briefly and move to a solution.
-- We do not offer embroidery, logos or custom printing.
+- ${logoCopyOn() ? "We do not offer custom embroidery, customer logos or custom printing. Some pieces carry our own Veroluxus logo; the product page says which." : "We do not offer embroidery, logos or custom printing."}
 
 STORE FACTS:
 ${JSON.stringify(storeFacts(), null, 1)}`;
@@ -242,7 +245,7 @@ function basic(history: Msg[], form?: any): Reply {
   if (has(/track|where.*order|order status|my order|package|delivery status|shipped yet|vx[a-z0-9]{4}/)) return { mode: "basic", text: "Happy to check on your order. Please enter your order number (starts with VX) and the email you used at checkout.", ask: undefined, order: { needForm: true } };
   if (has(/ship|deliver|how long|arrive|timeline|when will|days/)) return { mode: "basic", text: f.shipping };
   if (has(/size|fit|chart|measure|xl|small|medium|large|petite|tall/)) return { mode: "basic", text: f.sizing };
-  if (has(/embroider|logo|custom|print|monogram|name on/)) return { mode: "basic", text: "We don't offer embroidery, logos or custom printing — every piece ships clean and ready to wear. I'd be glad to help you find the right style." };
+  if (has(/embroider|logo|custom|print|monogram|name on/)) return { mode: "basic", text: logoCopyOn() ? "Some pieces come with our own stitched Veroluxus logo, noted on the product page. We don't offer custom embroidery, customer logos or printing. I'd be glad to help you find the right style." : "We don't offer embroidery, logos or custom printing — every piece ships clean and ready to wear. I'd be glad to help you find the right style." };
   if (has(/pay|card|stripe|secure|apple pay|klarna|afterpay/)) return { mode: "basic", text: f.payment };
   if (has(/human|person|agent|someone|contact|email|phone|talk|help me/)) return { mode: "basic", text: "Of course — leave your details and our team will reply by email within 1 business day.", ask: "handoff" };
   if (has(/hi|hello|hey|good (morning|afternoon|evening)/) && q.length < 25) return { mode: "basic", text: "Hello, and welcome to Veroluxus. I can track an order, help with sizing, recommend styles, or connect you with our team. What can I do for you?" };

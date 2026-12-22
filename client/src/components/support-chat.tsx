@@ -66,7 +66,7 @@ export function SupportChat() {
     if (mobile) document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("keydown", k); document.body.style.overflow = ""; };
   }, [open]);
-  if (loc.startsWith("/admin")) return null;
+  if (/^\/(admin|staff)/.test(loc)) return null;
   // Sit above the sticky "Add to bag" bar on mobile product pages.
   const lift = loc.startsWith("/product/") ? "bottom-[96px] md:bottom-6" : "bottom-5 md:bottom-6";
 

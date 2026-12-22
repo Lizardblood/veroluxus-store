@@ -1,6 +1,7 @@
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { ShoppingBag, Search, Menu, X, Truck, ShieldCheck, RotateCcw, Ruler } from "lucide-react";
 import { useState } from "react";
+import { EmailSignup } from "@/pages/contact";
 import { productPath, collectionBySlug } from "@shared/seo";
 import { useCart, money, img, type Card } from "@/lib/store";
 
@@ -111,8 +112,10 @@ export function TrustBar() {
 }
 
 export function Footer() {
+  const [loc] = useLocation();
   return (
     <footer className="mt-24 border-t border-white/5 bg-[#06040A]">
+      {!/^\/(checkout|admin|staff)/.test(loc) && <EmailSignup />}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 grid gap-10 grid-cols-2 md:grid-cols-5">
         <div className="col-span-2">
           <Logo />
@@ -129,6 +132,7 @@ export function Footer() {
         </div>
         <div className="text-sm space-y-2.5">
           <div className="font-display text-[#E3B651] text-xs tracking-[0.2em] mb-3">HELP</div>
+          <Link href="/contact" className="block text-white/65 hover:text-white" data-testid="link-footer-contact">Contact us</Link>
           <Link href="/track" className="block text-white/65 hover:text-white">Track your order</Link>
           <Link href="/policies" className="block text-white/65 hover:text-white">Shipping & sizing</Link>
           <Link href="/returns" className="block text-white/65 hover:text-white" data-testid="link-returns">Returns & exchanges</Link>

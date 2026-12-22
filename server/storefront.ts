@@ -2,7 +2,11 @@
 import { sqlite, getSetting } from "./db";
 import { pricing } from "./catalog";
 import { pixelId } from "./meta";
-import { prettyText, sizeRange } from "@shared/seo";
+import { prettyText, sizeRange, LOGO_COPY_PRODUCT } from "@shared/seo";
+import { productReviews, latestReviews } from "./community";
+
+/** Owner switch: the stitched-logo wording shows only once the supplier has confirmed the embroidery. */
+export const logoCopyOn = () => getSetting("logo_copy", "") === "1";
 
 export function card(p: any) {
   const im = JSON.parse(p.images);
@@ -37,7 +41,8 @@ export function homeData() {
   const fresh = (sqlite.prepare("SELECT * FROM products WHERE available=1 AND is_new=1 AND img_ok=1 ORDER BY rmf_created DESC LIMIT 8").all() as any[]).map(card);
   const cats = sqlite.prepare("SELECT category, COUNT(*) n, MIN(min_price) from_price, (SELECT images FROM products p2 WHERE p2.category=p.category AND p2.available=1 ORDER BY COALESCE(rmf_rank,999) LIMIT 1) img FROM products p WHERE available=1 GROUP BY category ORDER BY n DESC").all() as any[];
   const total = (sqlite.prepare("SELECT COUNT(*) c FROM products WHERE available=1").get() as any).c;
-  return { trending, fresh, total, categories: cats.map((c) => ({ name: c.category, count: c.n, from: c.from_price, image: c.img ? JSON.parse(c.img)[0] : null })) };
+  const reviews = latestReviews();
+  return { ...(reviews.length ? { reviews } : {}), trending, fresh, total, categories: cats.map((c) => ({ name: c.category, count: c.n, from: c.from_price, image: c.img ? JSON.parse(c.img)[0] : null })) };
 }
 
 export function filterSql(p: Record<string, string>) {
@@ -83,9 +88,13 @@ export function productData(id: number) {
   const choices = JSON.parse(p.choices || "[]").map((c: any) => ({ name: c.name, values: c.values.map(({ v, hex, addPrice }: any) => ({ v, hex, addPrice })) }));
   const range = sizeRange((choices.find((c: any) => c.name === "Size")?.values || []).map((v: any) => v.v));
   const d = p.details ? JSON.parse(p.details) : null;
-  const t = (x: string) => prettyText(x, range);
-  const details = d ? { ...d, intro: d.intro.map(t), features: d.features.map(t), care: d.care.map(t), charts: d.charts.map((c: any) => fixChart(c, range)) } : null;
-  return { ...card(p), body: t(p.body || ""), images: JSON.parse(p.images) as string[], options: JSON.parse(p.options), variants, choices, details, related };
+  const colors = choices.find((c: any) => c.name === "Color")?.values.length || 0;
+  // The supplier's text quotes a catalog-wide color count; show the number this product really offers.
+  const t = (x: string) => { const s = prettyText(x, range); return colors ? s.replace(/\b[2-9]\d( (?:solid )?colou?rs)\b/gi, `${colors}$1`) : s; };
+  const jogger = /jogger/i.test(p.title);
+  const reviews = productReviews(p.id);
+  const details = d ? { ...d, intro: d.intro.map(t), features: d.features.filter((f: string) => !(jogger && /straight[- ]leg/i.test(f))).map(t), care: d.care.map(t), charts: d.charts.map((c: any) => fixChart(c, range)) } : null;
+  return { ...card(p), ...(reviews.length ? { reviews } : {}), ...(p.id === LOGO_COPY_PRODUCT && logoCopyOn() ? { logoCopy: true } : {}), body: jogger ? t(p.body || "").replace(/[ ,]*straight[- ]leg(?: style)?/gi, "") : t(p.body || ""), images: JSON.parse(p.images) as string[], options: JSON.parse(p.options), variants, choices, details, related };
 }
 
 export const verification = () => ({ google: getSetting("google_verify", ""), bing: getSetting("bing_verify", "") });

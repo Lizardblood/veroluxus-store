@@ -8,10 +8,12 @@ import NotFound from "@/pages/not-found";
 import { CartProvider } from "@/lib/store";
 import { Header, Footer } from "@/components/brand";
 import { Home, Shop, Product, CartDrawer, Checkout, OrderStatus, Track, Policies } from "@/pages/shop";
+import { Contact } from "@/pages/contact";
 import { Guides, GuidePage } from "@/pages/guides";
 import { SupportChat } from "@/components/support-chat";
 import { initPixel, pageView } from "@/lib/pixel";
 
+const Staff = lazy(() => import("@/pages/staff"));
 const Admin = lazy(() => import("@/pages/admin"));
 
 function AppRouter() {
@@ -25,7 +27,7 @@ function AppRouter() {
     if (first.current) { first.current = false; return; }
     if (!back.current) window.scrollTo({ top: 0 }); // Back keeps your place in the list
     back.current = false;
-    if (!loc.startsWith("/admin")) pageView();
+    if (!/^\/(admin|staff)/.test(loc)) pageView();
   }, [loc]);
   return (
     <Switch>
@@ -42,6 +44,8 @@ function AppRouter() {
       <Route path="/returns" component={Returns} />
       <Route path="/terms" component={Terms} />
       <Route path="/privacy" component={Privacy} />
+      <Route path="/contact" component={Contact} />
+      <Route path="/staff"><Suspense fallback={<div className="py-24 text-center text-white/50">Loading…</div>}><Staff /></Suspense></Route>
       <Route path="/admin"><Suspense fallback={<div className="py-24 text-center text-white/50">Loading…</div>}><Admin /></Suspense></Route>
       <Route component={NotFound} />
     </Switch>

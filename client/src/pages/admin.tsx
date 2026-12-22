@@ -4,6 +4,7 @@ import { ExternalLink, RefreshCw, AlertTriangle, Check, Copy } from "lucide-reac
 import { apiRequest } from "@/lib/queryClient";
 import { money, img } from "@/lib/store";
 import { Logo } from "@/components/brand";
+import { EmberCard, CommunityCard } from "@/components/admin-extras";
 import { useToast } from "@/hooks/use-toast";
 
 const API_BASE = "__PORT_5000__".startsWith("__") ? "" : "__PORT_5000__";
@@ -90,6 +91,8 @@ export default function Admin() {
           <button onClick={() => savePricing.mutate()} disabled={!pr} className="mt-4 h-10 px-5 rounded-full gold-bg text-sm font-semibold disabled:opacity-40" data-testid="button-save-pricing">Apply to all products</button>
         </div>
       </div>
+      <EmberCard adminKey={key} adminFetch={adminFetch} />
+      <CommunityCard adminKey={key} adminFetch={adminFetch} />
       <MetaPixel adminKey={key} m={data.marketing} onSaved={refetch} />
       <SearchVisibility adminKey={key} />
       <div className="rounded-2xl ring-1 ring-white/10 p-5 mt-4 text-sm">
@@ -173,7 +176,7 @@ function OrderRow({ o, act, busy }: any) {
       {o.status === "paid" && (
         <div className="mt-5 pt-4 border-t border-white/10 flex flex-col sm:flex-row gap-3 sm:items-center">
           <a href={o.rmf_cart_url} target="_blank" rel="noreferrer" className="gold-bg h-11 px-5 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2" data-testid={`button-place-rmf-${o.number}`}>1. Open prefilled RMF cart <ExternalLink size={15} /></a>
-          <input value={rmf} onChange={(e) => setRmf(e.target.value)} placeholder="RMF order # (required)" data-testid={`input-rmf-order-${o.number}`} className="h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none flex-1" />
+          <input value={rmf} onChange={(e) => setRmf(e.target.value)} placeholder="RMF order # (required)" data-testid={`input-rmf-order-${o.number}`} className="h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none shrink-0 sm:shrink sm:flex-1" />
           <button onClick={() => act({ action: "placed", rmfOrder: rmf })} disabled={busy || !rmf.trim()} title="Saves the RMF order # and emails RMF the drop-ship instructions" className="h-11 px-5 rounded-full ring-1 ring-white/20 text-sm hover:ring-[#E3B651]" data-testid={`button-mark-placed-${o.number}`}>2. Mark placed & email RMF</button>
           <button onClick={() => act({ action: "recheck" })} className="text-xs text-white/50 hover:text-white">Re-check stock</button>
         </div>
@@ -187,7 +190,7 @@ function OrderRow({ o, act, busy }: any) {
       {o.status === "placed" && (
         <div className="mt-5 pt-4 border-t border-white/10 flex flex-col sm:flex-row gap-3">
           <select value={carrier} onChange={(e) => setCarrier(e.target.value)} className="h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm"><option>USPS</option><option>UPS</option><option>FedEx</option><option>DHL</option></select>
-          <input value={trk} onChange={(e) => setTrk(e.target.value)} placeholder="Tracking number from RMF email" className="h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none flex-1" data-testid={`input-tracking-${o.number}`} />
+          <input value={trk} onChange={(e) => setTrk(e.target.value)} placeholder="Tracking number from RMF email" className="h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none shrink-0 sm:shrink sm:flex-1" data-testid={`input-tracking-${o.number}`} />
           <button onClick={() => act({ action: "shipped", tracking: trk, carrier })} disabled={busy || !trk} className="gold-bg h-11 px-5 rounded-full font-semibold text-sm disabled:opacity-40" data-testid={`button-mark-shipped-${o.number}`}>Mark shipped & email customer</button>
         </div>
       )}

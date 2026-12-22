@@ -208,7 +208,13 @@ export function productMeta(p: P): Meta {
   return { path: productPath(p), image: p.image, title: brand(searchTitle(p.title)),
     description: cut(`${cut(tidyTitle(p.title), 90).replace(/\s*\([^)]*$/, "")}.${bits ? ` ${bits[0].toUpperCase() + bits.slice(1)}.` : ""} From $${p.price.toFixed(2)}, free US shipping over $75.`, 200) };
 }
+/** Customer-care inbox: shown on the site, used for replies, and copied on order and support emails. */
+export const CARE_EMAIL = "veroluxus.scrubs@gmail.com";
+/** Women's 9-pocket poplin jogger set, the product our ads feature. */
+export const LOGO_COPY_PRODUCT = 9879602725146;
 export const STATIC_META: Record<string, Meta> = {
+  "/contact": { path: "/contact", title: brand("Contact Us"), description: "Email Veroluxus Scrubs customer care about sizing, orders, returns or anything else. We reply within 1 business day." },
+  "/staff": { path: "/staff", noindex: true, title: brand("Staff sign-in"), description: "Staff sign-in." },
   "/policies": { path: "/policies", title: brand("Shipping & Sizing"), description: "US shipping costs and times, how our XXS to 14X sizing works, and how to get help choosing a size." },
   "/returns": { path: "/returns", title: brand("Return & Refund Policy"), description: "Return unworn scrubs within 14 days of delivery. How to start a return or exchange, final sale items, fees and refund timing." },
   "/terms": { path: "/terms", title: brand("Terms of Use"), description: "The terms that apply when you order from Veroluxus Scrubs: pricing, payment, shipping, returns, final sale sizes and site use." },

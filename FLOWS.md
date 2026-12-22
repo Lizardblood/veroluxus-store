@@ -15,3 +15,12 @@ Real page addresses. Public pages are drawn on the server (`server/pages.ts`) an
 - `server/seo.ts` runs after every live catalog sync: refreshes sitemap and feed, checks pages, sends changes to IndexNow.
 - `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/feeds/google.xml`
 - Never expose supplier name, costs or logo pricing.
+
+## Ember, contact, reviews, email list
+
+- `server/ember.ts`: event record and signed webhook (`order.created`, `order.paid`, `order.shipped`, `order.refunded`, `customer.message`), scoped API at `/api/ember/v1`, refund check against Stripe every 5 minutes. Only additive hooks in orders, routes and support; errors never reach checkout.
+- Placing, cancelling, refunding, prices and settings stay with the owner key. Ember signs in at `/staff`.
+- `CARE_EMAIL` (`shared/seo.ts`) gets a hidden copy of customer order emails and support messages, and is on every customer reply-to.
+- `server/community.ts`: contact form (same path as chat hand-off), reviews (delivered orders only, owner publishes), email list. Never seed sample reviews.
+- Stitched-logo wording shows only when the owner switch is on.
+- API responses for admin, Ember and customer endpoints are kept out of the logs.

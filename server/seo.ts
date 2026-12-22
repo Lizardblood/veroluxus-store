@@ -18,7 +18,7 @@ const load = <T,>(k: string, d: T): T => { try { return JSON.parse(getSetting(k,
 // ---------- Every page we want found ----------
 type Entry = { path: string; hash: string; images?: string[]; title: string; description: string; kind: "page" | "collection" | "guide" | "product"; text: number };
 let memo: { v: number; list: Entry[] } | null = null;
-const PAGE_REV = "1"; // raise when page copy or layout changes in a way search engines should re-read
+const PAGE_REV = "2"; // raise when page copy or layout changes in a way search engines should re-read
 export function entries(): Entry[] {
   if (memo?.v === catalogVersion) return memo.list;
   const list: Entry[] = [];
@@ -34,7 +34,7 @@ export function entries(): Entry[] {
   }
   list.push({ path: "/guides", hash: sha(GUIDES), title: STATIC_META["/guides"].title, description: STATIC_META["/guides"].description, kind: "page", text: 999 });
   for (const g of GUIDES) list.push({ path: `/guides/${g.slug}`, hash: sha(g), title: guideMeta(g).title, description: g.description, kind: "guide", text: 999 });
-  for (const p of ["/policies", "/returns", "/terms", "/privacy"]) list.push({ path: p, hash: sha([PAGE_REV, STATIC_META[p]]), title: STATIC_META[p].title, description: STATIC_META[p].description, kind: "page", text: 999 });
+  for (const p of ["/policies", "/contact", "/returns", "/terms", "/privacy"]) list.push({ path: p, hash: sha([PAGE_REV, STATIC_META[p]]), title: STATIC_META[p].title, description: STATIC_META[p].description, kind: "page", text: 999 });
   for (const { id } of sqlite.prepare("SELECT id FROM products WHERE available=1 ORDER BY id").all() as any[]) {
     const p = productData(id)!; const m = productMeta(p);
     const { related, trending, isNew, ...stable } = p;
@@ -170,7 +170,7 @@ export function setVerification(b: any): string | null {
 
 // ---------- Machine-readable files ----------
 function robots() {
-  const block = "Allow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /checkout\nDisallow: /order/\n";
+  const block = "Allow: /\nDisallow: /admin\nDisallow: /staff\nDisallow: /api/\nDisallow: /checkout\nDisallow: /order/\n";
   const named = ["Googlebot", "Bingbot", "OAI-SearchBot", "ChatGPT-User", "GPTBot", "PerplexityBot", "Perplexity-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "Google-Extended", "Applebot", "Applebot-Extended"];
   return `# Search engines and AI assistants are welcome.\nUser-agent: *\n${block}\n${named.map((n) => `User-agent: ${n}`).join("\n")}\n${block}\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`;
 }
