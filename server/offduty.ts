@@ -1,4 +1,4 @@
-/** Off-Duty: nine printed styles kept as private drafts until Ember confirms them against the supplier's drafts and the owner publishes.
+/** Off-Duty: printed styles kept as private drafts until Ember confirms them against the supplier's drafts and the owner publishes.
  *  Only a published (or paused) style has a row in `products`, so an unfinished one can't be seen, searched or bought. */
 import crypto from "node:crypto";
 import sharp from "sharp";
@@ -43,6 +43,9 @@ function seed(): Draft[] {
     base(900007, "tee", "Do Not Disturb. Recharging Tee", 39.99, 12.98, "brief", "Wear it on your day off and let the shirt do the talking. An oversized tee for doing nothing, properly."),
     base(900008, "tee", "I Survived Another 12 Tee", 39.99, 12.98, "assumed", "Twelve hours, give or take three. An oversized tee for the walk to the car and the day that follows."),
     base(900009, "tee", "Powered by Coffee & Chaos Tee", 39.99, 12.98, "assumed", "The two things every unit runs on. An oversized tee for people who have never finished a hot cup."),
+    base(900010, "hoodie", "Scrubs Off. Snacks On. Hoodie", 75.99, 28.97, "assumed", "The best part of getting home, in the right order. A heavyweight hoodie for the couch, the blanket and whatever is left in the pantry."),
+    base(900011, "hoodie", "Charting & Chilling Hoodie", 75.99, 28.97, "assumed", "One of these you do for work. A heavyweight hoodie for the other one."),
+    base(900012, "hoodie", "7A To 7P. Handled. Hoodie", 75.99, 28.97, "assumed", "Twelve hours, start to finish, and you took care of it. A heavyweight hoodie for everything after seven."),
   ];
 }
 let memo: Store | null = null;
@@ -50,6 +53,9 @@ function data(): Store {
   if (memo) return memo;
   try { memo = JSON.parse(getSetting("offduty", "")) as Store; }
   catch { memo = { items: seed(), shippingOk: "", returns: "", preview: crypto.randomBytes(18).toString("base64url") }; void setSetting("offduty", JSON.stringify(memo)); }
+  // Styles added to the list since this was saved join as hidden drafts; saved ones are never touched.
+  const added = seed().filter((x) => !memo!.items.some((y) => y.id === x.id));
+  if (added.length) { memo = { ...memo!, items: [...memo!.items, ...added] }; void setSetting("offduty", JSON.stringify(memo)); }
   return memo!;
 }
 function save(s: Store) { memo = s; void setSetting("offduty", JSON.stringify(s)); project(); }
