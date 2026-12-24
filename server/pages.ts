@@ -98,7 +98,7 @@ export function headHtml(p: Page) {
     `<meta property="og:site_name" content="${SITE_NAME}" />`, `<meta property="og:type" content="${m.path.startsWith("/product/") ? "product" : "website"}" />`,
     `<meta property="og:title" content="${esc(m.title)}" />`, `<meta property="og:description" content="${esc(m.description)}" />`, `<meta property="og:url" content="${esc(url)}" />`,
     `<meta property="og:image" content="${esc(im)}" />`, im.includes("/og.jpg") ? `<meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />` : "", `<meta name="twitter:card" content="summary_large_image" />`,
-    m.path === "/" ? `<link rel="preload" as="image" href="/film/set-purple.webp" type="image/webp" fetchpriority="high" />` : "",
+    m.path === "/" ? `<link rel="preload" as="image" href="/film/her-860.webp" imagesrcset="/film/her-860.webp 860w, /film/her-1240.webp 1240w" imagesizes="(min-width:900px) 52vw, 100vw" type="image/webp" fetchpriority="high" />` : "",
     m.path === "/" && v.google ? `<meta name="google-site-verification" content="${esc(v.google)}" />` : "", m.path === "/" && v.bing ? `<meta name="msvalidate.01" content="${esc(v.bing)}" />` : "",
     p.ld.length ? `<script type="application/ld+json">${json({ "@context": "https://schema.org", "@graph": p.ld })}</script>` : "",
   ].filter(Boolean).join("\n    ");

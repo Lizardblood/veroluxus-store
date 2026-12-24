@@ -3,7 +3,7 @@ import { ShoppingBag, Search, Menu, X, Truck, ShieldCheck, RotateCcw, Ruler } fr
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { EmailSignup } from "@/pages/contact";
-import { productPath, collectionBySlug } from "@shared/seo";
+import { productPath, showTitle, collectionBySlug } from "@shared/seo";
 import { useCart, money, img, type Card, type Config } from "@/lib/store";
 
 /** VL monogram + wordmark, vector: crisp at any size. */
@@ -73,7 +73,7 @@ export function ProductCard({ p }: { p: Card }) {
       </div>
       <div className="pt-3">
         <div className="text-[11px] uppercase tracking-[0.14em] text-[#F0D278]">{p.fabric !== "Other" ? p.fabric : p.category} · {p.audience}</div>
-        <h3 className="mt-1 text-sm text-white/90 leading-snug line-clamp-2 group-hover:text-white">{p.title}</h3>
+        <h3 className="mt-1 text-sm text-white/90 leading-snug line-clamp-2 group-hover:text-white">{showTitle(p.title)}</h3>
         <div className="mt-1.5 text-[15px] font-semibold text-[#D4AF37]" data-testid={`text-price-${p.id}`}>{money(p.price)}</div>
       </div>
     </Link>
@@ -135,7 +135,7 @@ export function Footer() {
         </div>
       </div>
       <div className="gold-line" />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 text-xs text-white/40 flex flex-wrap justify-between gap-2">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 text-xs text-white/65 flex flex-wrap justify-between gap-2">
         <span>© {new Date().getFullYear()} Veroluxus Scrubs. All rights reserved.</span>
         <span className="flex gap-4"><Link href="/terms" className="hover:text-white/70" data-testid="link-terms">Terms of Use</Link><Link href="/privacy" className="hover:text-white/70" data-testid="link-privacy">Privacy</Link><Link href="/privacy" className="hover:text-white/70" data-testid="link-privacy-choices">Your Privacy Choices</Link><Link href="/returns" className="hover:text-white/70">Returns</Link></span>
         <Link href="/admin" className="hover:text-white/70" data-testid="link-admin">Owner</Link>

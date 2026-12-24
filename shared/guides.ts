@@ -9,6 +9,7 @@ const SET_CHART = [
   ["4X", "54–57", "31", "56–59", "32"], ["5X", "58–61", "31.5", "60–63", "32"], ["6X", "62–65", "32", "64–67", "32"], ["7X", "66–69", "32.5", "68–71", "32"],
   ["8X", "70–73", "33", "72–75", "32"], ["9X", "74–77", "33.5", "77–78", "32"], ["10X", "78–81", "34", "81–82", "32"], ["11X", "82–85", "34.5", "85–86", "32"], ["12X", "86–89", "35", "89–90", "32"],
 ];
+const BIGGEST = ["13X", "14X"].map((s) => [s, "Ask us", "Ask us", "Ask us", "Ask us"]);
 const HEAD = ["Size", "Chest (in)", "Top length (in)", "Hip (in)", "Inseam (in)"];
 
 export const GUIDES: Guide[] = [
@@ -16,7 +17,7 @@ export const GUIDES: Guide[] = [
     description: "Scrub size chart in inches from XXS to 12X, with chest, hip, top length and inseam. How to measure, and what to do between sizes.",
     answer: "Choose a scrub top by your chest and scrub pants by your hips, both measured in inches at the fullest point. On our standard set chart a Medium fits a 36–38 inch chest and 38–40 inch hips, and a 2X fits a 46–49 inch chest and 48–51 inch hips.",
     blocks: [
-      { h: "Standard scrub set size chart", p: ["These are body measurements, not the measurements of the garment. This is the chart used by most of our sets. Some styles have their own, so check the product page before you order."], table: { head: HEAD, rows: SET_CHART, note: "13X and 14X are offered on many styles but are not on the chart. Send us your measurements in chat and we'll confirm the fit first." } },
+      { h: "Standard scrub set size chart", p: ["These are body measurements, not the measurements of the garment. This is the chart used by most of our sets. Some styles have their own, so check the product page before you order."], table: { head: HEAD, rows: [...SET_CHART, ...BIGGEST], note: "Many styles come in 13X and 14X, but the supplier prints no measurements for them. Send us your measurements in chat and we'll confirm the fit first." } },
       { h: "How to measure", list: ["Chest: wrap a soft tape around the fullest part, under your arms, and keep it level.", "Hips: stand with your feet together and measure around the fullest part, not the waistband.", "Inseam: measure pants that already fit you, from the crotch seam to the hem.", "Measure over thin clothing, and write the numbers down before you look at the chart."] },
       { h: "When your top and bottom sizes differ", p: ["A set comes in one size for both pieces. If your chest is in one row and your hips are in another, buy a top and pants separately. If you still want a set, choose the larger of the two sizes."] },
       { h: "2X or 2XL?", p: ["They mean the same thing. We write every extended size as 2X, 3X and so on up to 14X. XL is still XL."] },
@@ -49,7 +50,7 @@ export const GUIDES: Guide[] = [
     description: "Chest and hip measurements for 2X to 12X scrubs, how 13X and 14X work, and what final sale means before you order extended sizes.",
     answer: "Our plus size scrubs run from 2X to 14X. A 4X fits a 54–57 inch chest and 56–59 inch hips, and a 10X fits a 78–81 inch chest and 81–82 inch hips. Sizes 4X and up are made to order and final sale, so measure first.",
     blocks: [
-      { h: "2X to 12X measurements", table: { head: HEAD, rows: SET_CHART.slice(6), note: "Standard set chart, body measurements in inches. Some styles stop at 9X or 12X, so check the size buttons." } },
+      { h: "2X to 14X measurements", table: { head: HEAD, rows: [...SET_CHART.slice(6), ...BIGGEST], note: "Standard set chart, body measurements in inches. Some styles stop at 9X or 12X, so check the size buttons." } },
       { h: "Ordering 13X or 14X", p: ["Many styles offer 13X and 14X, but the printed measurements stop at 12X. Before you order either one, tap “Need help?” and send your chest and hip measurements along with the style you like."] },
       { h: "Why 4X and up are final sale", p: ["These sizes are cut to order for you, so they can't go back on a shelf. If yours arrives damaged, defective or in the wrong size or color, tell us within 7 days of delivery with photos and we'll replace or refund it."] },
       { h: "Choosing a cut", list: ["Unisex tops hang straight and leave more ease at the waist.", "Women's styles are shaped at the waist, so match your chest first and look at the photos for the cut.", "If your hips and chest are more than one row apart, order separates."] },

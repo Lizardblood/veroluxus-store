@@ -1,7 +1,7 @@
 /** Dyes the real product photo. The fabric is lit once and tinted; skin, hair and shoes are never touched. WebGL when there is one, plain canvas when there isn't. */
 export type RGB = [number, number, number];
 export const rgb = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as RGB;
-export const SET_W = 508, SET_H = 1396;
+export const SET_W = 762, SET_H = 2094;
 const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
 const FS = `precision mediump float; uniform sampler2D b,m; uniform vec3 x,y; uniform float f; varying vec2 v;
@@ -11,7 +11,7 @@ void main(){ vec4 p=texture2D(b,v); float k=texture2D(m,v).r, s=dot(p.rgb,vec3(.
  vec3 o=mix(p.rgb,c,k); gl_FragColor=vec4(o*p.a,p.a); }`;
 
 export async function dyer(canvas: HTMLCanvasElement, noGL = false) {
-  const [base, mask] = await Promise.all([load("/film/set-base.webp"), load("/film/set-mask.webp")]);
+  const [base, mask] = await Promise.all([load("/film/set/base.webp"), load("/film/set/mask.webp")]);
   canvas.width = SET_W; canvas.height = SET_H;
   const gl = noGL ? null : canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: "low-power" });
   if (gl) {
@@ -28,7 +28,7 @@ export async function dyer(canvas: HTMLCanvasElement, noGL = false) {
   const c = canvas.getContext("2d")!, read = (im: HTMLImageElement) => { const t = document.createElement("canvas"); t.width = SET_W; t.height = SET_H; const q = t.getContext("2d", { willReadFrequently: true })!; q.drawImage(im, 0, 0, SET_W, SET_H); return q.getImageData(0, 0, SET_W, SET_H); };
   const B = read(base).data, M = read(mask).data, out = c.createImageData(SET_W, SET_H); let last = "", then = 0, tail = 0;
   const paint = (x: RGB, y: RGB = x, f = 0) => {
-    clearTimeout(tail); const t = f > .5 ? y : x, key = t.join(); if (key === last) return; if (last && performance.now() - then < 110) { tail = window.setTimeout(() => paint(x, y, f), 120); return; } last = key; then = performance.now();
+    clearTimeout(tail); const t = f > .5 ? y : x, key = t.join(); if (key === last) return; if (last && performance.now() - then < 170) { tail = window.setTimeout(() => paint(x, y, f), 180); return; } last = key; then = performance.now();
     const l = t[0] * .21 + t[1] * .72 + t[2] * .07, L = t.map((v) => Uint8ClampedArray.from({ length: 256 }, (_, i) => { const s = i / 255; return 255 * (v * (.42 + .78 * s) + Math.pow(Math.max(s - .55, 0), 1.3) * (.1 + .22 * (1 - l)) * (.5 + .5 * v) + s * .045 * (1 - l)); }));
     for (let i = 0; i < B.length; i += 4) { const k = M[i] / 255, s = ((B[i] + B[i + 1] + B[i + 2]) / 3) | 0; for (let j = 0; j < 3; j++) out.data[i + j] = B[i + j] * (1 - k) + L[j][s] * k; out.data[i + 3] = B[i + 3]; }
     c.putImageData(out, 0, 0);

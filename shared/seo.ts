@@ -141,7 +141,7 @@ export const COLLECTIONS: Collection[] = [
       { h: "Fit", p: "Joggers follow the leg more closely than straight scrub pants. If you are between sizes, go up." },
     ], faq: [TWO_X, FINAL_SALE, SHIP], guides: ["scrub-styles-explained", "scrub-size-guide"], related: ["scrub-pants", "stretch-scrubs", "womens-scrubs"] },
   { slug: "plus-size-scrubs", base: { plus: "1" }, label: "Plus size", h1: "Plus Size Scrubs, 2X to 14X", title: "Plus Size Scrubs in 2X to 14X",
-    description: "Plus size scrub sets, tops, pants, jackets and lab coats in 2X, 4X, 6X, 10X and up to 14X, with body measurements to 12X.",
+    description: "Plus size scrub sets, tops, pants, jackets and lab coats in 2X, 4X, 6X, 10X and up to 14X, with body measurements to 12X and fit checks for 13X and 14X.",
     intro: "Every style on this page is offered in 10X or larger, and many go to 14X.",
     about: [
       { h: "Measure before you order", p: "Sizes 4X and up are made to order and final sale. Compare your chest and hips with the size chart on the product page before you choose." },
@@ -205,6 +205,8 @@ export function shopMeta(params: Record<string, string>, c?: Collection): Meta {
 
 type P = { id: number; title: string; category: string; audience: string; fabric: string; price: number; image: string; choices?: { name: string; values: { v: string }[] }[]; details?: { features: string[] } | null };
 export const tidyTitle = (t: string) => t.replace(/\s*\(([^)]*)\)/g, " ($1)").replace(/\s+([,-])\s*/g, (_, x) => (x === "," ? ", " : " - ")).replace(/([a-z])- /g, "$1 - ").replace(/\s+/g, " ").replace(/[\s,-]+$/, "").trim();
+/** The supplier runs pocket lists together ("6-Pocket Pant 2 side pockets 2 Back pockets"). For display only: links, orders and the API keep the original. */
+export const showTitle = (t: string) => tidyTitle(t).replace(/\){2,}$/, ")").replace(/(\bpants?)\s+((?:\d (?:side|back|cargo|coin|cell phone)(?: pockets?)?(?:,| and| &)?\s*){2,})/i, (_, pant: string, list: string) => `${pant}: ${[...list.matchAll(/(\d) (side|back|cargo|coin|cell phone)/gi)].map((m) => `${m[1]} ${m[2].toLowerCase()}`).join(", ")} pocket${/1 (?:side|back|cargo|coin|cell phone)(?: pockets?)?[,&\s]*$/i.test(list) ? "" : "s"}${/\s$/.test(list) ? ", " : ""}`);
 /** Many styles differ only in the pocket details at the end, so the title keeps them. */
 const searchTitle = (raw: string) => { const t = tidyTitle(raw); return t.length <= 120 ? t : cut(t.replace(/\s*\(\s*/g, ", ").replace(/\s*\)/g, ""), 120); };
 export function productMeta(p: P): Meta {

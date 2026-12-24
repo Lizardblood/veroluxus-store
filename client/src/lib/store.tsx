@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
-export type CartLine = { key: string; productId: number; variantId: number; attrs?: Record<string, string>; title: string; variantTitle: string; image: string; price: number; qty: number };
+export type CartLine = { key: string; productId: number; variantId: number; attrs?: Record<string, string>; title: string; variantTitle: string; image: string; price: number; qty: number; /** Display only: the picked color, for the bag thumbnail. */ hex?: string };
 type Ctx = {
   lines: CartLine[]; open: boolean; setOpen: (b: boolean) => void;
   add: (l: CartLine) => void; setQty: (key: string, qty: number) => void; clear: () => void;
