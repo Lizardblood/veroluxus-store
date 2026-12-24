@@ -54,9 +54,9 @@ function Hero({ still, price }: { still: boolean; price: number }) {
     // Coarse to fine: any scroll position has a close frame almost immediately, then the gaps fill in.
     const load = () => { if (dead) return; const n = frames(mq.matches), order = [0, 8, 4, 6, 2, 1, 3, 5, 7].map((k) => Math.round((k / 8) * (n - 1))); for (let i = 0; i < n; i++) if (!order.includes(i)) order.push(i); const r = (reel.current = { wide: mq.matches, at: [] as (HTMLImageElement | undefined)[] }); last.current = ""; let k = 0;
       const next = () => { if (dead || reel.current !== r || k >= order.length) return; const i = order[k++], m = new Image(); m.onload = () => { m.decode().catch(() => {}).then(() => { r.at[i] = m; wakeUp(root); next(); }); }; m.onerror = next; m.src = plate(r.wide, i); }; for (let n = 0; n < 4; n++) next(); };
-    let begun = false; const begin = () => { if (!begun) { begun = true; load(); } }, idle = () => setTimeout(begin, 600);
-    if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true }); addEventListener("scroll", begin, { once: true, passive: true }); mq.addEventListener("change", load);
-    return () => { dead = true; removeEventListener("load", idle); removeEventListener("scroll", begin); mq.removeEventListener("change", load); };
+    let begun = false; const begin = () => { if (!begun) { begun = true; load(); } }, idle = () => setTimeout(begin, 1400);
+    if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true }); addEventListener("scroll", begin, { once: true, passive: true }); addEventListener("touchstart", begin, { once: true, passive: true }); mq.addEventListener("change", load);
+    return () => { dead = true; removeEventListener("load", idle); removeEventListener("scroll", begin); removeEventListener("touchstart", begin); mq.removeEventListener("change", load); };
   }, [still]);
   const draw = (at: number) => {
     const c = canvas.current, r = reel.current.at; if (!c) return;
@@ -78,7 +78,7 @@ function Hero({ still, price }: { still: boolean; price: number }) {
     <section ref={root} className={still ? "" : "vx-open"} data-testid="section-hero">
       <div className="vx-stage">
         <Plate at={still ? .5 : 0} /><canvas ref={canvas} className="vx-plate" style={{ opacity: 0 }} aria-hidden="true" />
-        <img className="vx-her" src="/film/her-860.webp" srcSet="/film/her-860.webp 860w, /film/her-1240.webp 1240w" sizes="(min-width:900px) 52vw, 100vw" width={860} height={1334} alt="Smiling nurse in a purple Veroluxus V-neck scrub set, arms crossed, stethoscope around her neck" {...({ fetchpriority: "high" } as any)} />
+        <picture><source media="(min-width:900px),(min-resolution:2.5dppx)" srcSet="/film/her-1240.webp" /><img className="vx-her" src="/film/her-860.webp" width={860} height={1334} alt="Smiling nurse in a purple Veroluxus V-neck scrub set, arms crossed, stethoscope around her neck" {...({ fetchpriority: "high" } as any)} /></picture>
         <div className="vx-scrim" />
         <div className="vx-copy vx-hero">
           <h1 className="vx-h1">Dressed for the long shift.</h1>
