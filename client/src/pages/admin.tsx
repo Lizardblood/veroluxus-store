@@ -17,7 +17,7 @@ async function adminFetch(key: string, method: string, url: string, body?: any) 
   return j;
 }
 const STATUS: Record<string, string> = { paid: "To place", placed: "Placed at RMF", shipped: "Shipped", delivered: "Delivered", cancelled: "Cancelled" };
-const COLOR: Record<string, string> = { paid: "gold-bg", placed: "bg-[#5B1FA6] text-white", shipped: "bg-emerald-600/80 text-white", delivered: "bg-white/15", cancelled: "bg-red-900/60" };
+const COLOR: Record<string, string> = { paid: "gold-bg", placed: "bg-[#2B1055] text-white", shipped: "bg-emerald-600/80 text-white", delivered: "bg-white/15", cancelled: "bg-red-900/60" };
 
 export default function Admin() {
   const [key, setKey] = useState("");
@@ -43,7 +43,7 @@ export default function Admin() {
       <div className="text-center"><Logo /></div>
       <h1 className="font-display text-lg text-center mt-8">Owner dashboard</h1>
       <form onSubmit={(e) => { e.preventDefault(); login.mutate(); }} className="mt-6 space-y-3">
-        <input type="password" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Owner password" className="w-full h-12 rounded-xl bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none focus:ring-[#E3B651]" data-testid="input-admin-password" />
+        <input type="password" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Owner password" className="w-full h-12 rounded-xl bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none focus:ring-[#D4AF37]" data-testid="input-admin-password" />
         <button className="gold-bg w-full h-12 rounded-full font-semibold" data-testid="button-admin-login">Sign in</button>
       </form>
     </div>
@@ -59,7 +59,7 @@ export default function Admin() {
       </div>
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-6">
         {[["Orders to place", data.stats.toPlace, true], ["Awaiting shipment", data.stats.inTransit], ["Revenue", money(data.stats.revenue)], ["Est. profit", money(data.stats.profit)], ["Live products", data.stats.products]].map(([l, v, hi]: any) => (
-          <div key={l} className={`rounded-xl p-4 ring-1 ${hi && v ? "ring-[#E3B651] bg-[#E3B651]/10" : "ring-white/10 bg-white/[.03]"}`}><div className="text-xs text-white/55">{l}</div><div className="text-xl font-semibold mt-1" data-testid={`stat-${l}`}>{v}</div></div>
+          <div key={l} className={`rounded-xl p-4 ring-1 ${hi && v ? "ring-[#D4AF37] bg-[#D4AF37]/10" : "ring-white/10 bg-white/[.03]"}`}><div className="text-xs text-white/55">{l}</div><div className="text-xl font-semibold mt-1" data-testid={`stat-${l}`}>{v}</div></div>
         ))}
       </div>
 
@@ -77,14 +77,14 @@ export default function Admin() {
 
       <div className="grid md:grid-cols-2 gap-4 mt-12">
         <div className="rounded-2xl ring-1 ring-white/10 p-5">
-          <div className="font-display text-sm tracking-[0.15em] text-[#E3B651]">CATALOG SYNC</div>
+          <div className="font-display text-sm tracking-[0.15em] text-[#D4AF37]">CATALOG SYNC</div>
           <p className="text-sm text-white/60 mt-2">Products, prices and stock refresh from RMF automatically every 6 hours.</p>
           <p className="text-xs text-white/45 mt-2">Last: {data.lastSync ? `${new Date(data.lastSync.at).toLocaleString()} · ${data.lastSync.count} products · ${data.lastSync.source}` : "never"}</p>
           {data.lastSyncError && <p className="text-xs text-amber-400/80 mt-1">Last error {new Date(data.lastSyncError.at).toLocaleString()}: {data.lastSyncError.error}</p>}
-          <button onClick={() => sync.mutate()} disabled={sync.isPending} className="mt-4 h-10 px-5 rounded-full ring-1 ring-white/20 text-sm inline-flex items-center gap-2 hover:ring-[#E3B651]" data-testid="button-sync"><RefreshCw size={14} className={sync.isPending ? "animate-spin" : ""} /> Sync now</button>
+          <button onClick={() => sync.mutate()} disabled={sync.isPending} className="mt-4 h-10 px-5 rounded-full ring-1 ring-white/20 text-sm inline-flex items-center gap-2 hover:ring-[#D4AF37]" data-testid="button-sync"><RefreshCw size={14} className={sync.isPending ? "animate-spin" : ""} /> Sync now</button>
         </div>
         <div className="rounded-2xl ring-1 ring-white/10 p-5">
-          <div className="font-display text-sm tracking-[0.15em] text-[#E3B651]">PRICING RULES</div>
+          <div className="font-display text-sm tracking-[0.15em] text-[#D4AF37]">PRICING RULES</div>
           <div className="grid grid-cols-2 gap-3 mt-3">
             {[["multiplier", "Markup × RMF cost"], ["minMargin", "Min. markup $"], ["shippingFee", "Customer shipping $"], ["freeShipOver", "Free shipping over $"], ["logoCost", "RMF logo cost per placement $"]].map(([k, l]) => (
               <label key={k} className="text-xs text-white/55">{l}<input type="number" step="0.01" value={p[k]} onChange={(e) => setPr({ ...p, [k]: Number(e.target.value) })} className="mt-1 w-full h-10 rounded-lg bg-white/5 ring-1 ring-white/10 px-3 text-sm text-white outline-none" data-testid={`input-${k}`} /></label>
@@ -99,7 +99,7 @@ export default function Admin() {
       <MetaPixel adminKey={key} m={data.marketing} onSaved={refetch} />
       <SearchVisibility adminKey={key} />
       <div className="rounded-2xl ring-1 ring-white/10 p-5 mt-4 text-sm">
-        <div className="font-display text-sm tracking-[0.15em] text-[#E3B651]">CONNECTIONS</div>
+        <div className="font-display text-sm tracking-[0.15em] text-[#D4AF37]">CONNECTIONS</div>
         <div className="flex flex-wrap gap-x-8 gap-y-2 mt-3">
           {[["Meta Pixel", data.integrations.meta], ["Stripe payments", data.integrations.stripe], ["Customer emails", data.integrations.email], ["New-order alerts to you", data.integrations.ownerEmail]].map(([l, on]: any) => (
             <span key={l} className="inline-flex items-center gap-2">{on ? <Check size={15} className="text-emerald-400" /> : <AlertTriangle size={15} className="text-amber-400" />}{l}: {on ? "on" : "not connected"}</span>
@@ -120,7 +120,7 @@ function SupportInbox({ adminKey }: { adminKey: string }) {
   return (
     <div className="rounded-2xl ring-1 ring-white/10 p-5 mt-12" data-testid="section-support">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="font-display text-sm tracking-[0.15em] text-[#E3B651]">CUSTOMER SUPPORT {openCount > 0 && <span className="ml-2 gold-bg text-[11px] px-2 py-0.5 rounded-full font-sans tracking-normal">{openCount} open</span>}</div>
+        <div className="font-display text-sm tracking-[0.15em] text-[#D4AF37]">CUSTOMER SUPPORT {openCount > 0 && <span className="ml-2 gold-bg text-[11px] px-2 py-0.5 rounded-full font-sans tracking-normal">{openCount} open</span>}</div>
         <div className="flex items-center gap-3 text-xs">
           <span className="text-white/55">Chat assistant: {data?.ai ? <b className="text-emerald-400">AI on ({data.ai})</b> : <b className="text-amber-300">built-in mode</b>}</span>
           {(["open", "closed"] as const).map((v) => <button key={v} onClick={() => setShow(v)} className={`px-3 h-8 rounded-full ring-1 capitalize ${show === v ? "gold-bg ring-transparent font-semibold" : "ring-white/15 text-white/70"}`}>{v}</button>)}
@@ -157,7 +157,7 @@ function OrderRow({ o, act, busy }: any) {
   return (
     <div className="rounded-2xl ring-1 ring-white/10 bg-white/[.02] p-5" data-testid={`order-${o.number}`}>
       <div className="flex flex-wrap items-center gap-3 justify-between">
-        <div className="flex items-center gap-3"><span className="font-semibold">{o.number}</span><span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full ${COLOR[o.status]}`}>{STATUS[o.status]}</span>{o.payment_mode === "test" && <span className="text-[11px] text-[#A779F0]">preview</span>}</div>
+        <div className="flex items-center gap-3"><span className="font-semibold">{o.number}</span><span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full ${COLOR[o.status]}`}>{STATUS[o.status]}</span>{o.payment_mode === "test" && <span className="text-[11px] text-[#F0D278]">preview</span>}</div>
         <div className="text-sm"><span className="text-white/50">Collected</span> <b>{money(o.total)}</b> <span className="text-white/50 ml-3">Cost est.</span> {money(o.est_cost)} <span className="text-emerald-400 ml-2">+{money(o.total - o.est_cost)}</span></div>
       </div>
       {o.issues.length > 0 && <div className="mt-3 rounded-lg bg-amber-500/10 ring-1 ring-amber-500/30 p-3 text-sm text-amber-200 space-y-1">{o.issues.map((i: string) => <div key={i} className="flex gap-2"><AlertTriangle size={15} className="shrink-0 mt-0.5" />{i}</div>)}</div>}
@@ -184,7 +184,7 @@ function OrderRow({ o, act, busy }: any) {
         <div className="mt-5 pt-4 border-t border-white/10 flex flex-col sm:flex-row gap-3 sm:items-center">
           <a href={o.rmf_cart_url} target="_blank" rel="noreferrer" className="gold-bg h-11 px-5 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2" data-testid={`button-place-rmf-${o.number}`}>1. Open prefilled RMF cart <ExternalLink size={15} /></a>
           <input value={rmf} onChange={(e) => setRmf(e.target.value)} placeholder="RMF order # (required)" data-testid={`input-rmf-order-${o.number}`} className="h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none shrink-0 sm:shrink sm:flex-1" />
-          <button onClick={() => act({ action: "placed", rmfOrder: rmf })} disabled={busy || !rmf.trim()} title="Saves the RMF order #. Nothing is sent to RMF." className="h-11 px-5 rounded-full ring-1 ring-white/20 text-sm hover:ring-[#E3B651]" data-testid={`button-mark-placed-${o.number}`}>2. Mark placed</button>
+          <button onClick={() => act({ action: "placed", rmfOrder: rmf })} disabled={busy || !rmf.trim()} title="Saves the RMF order #. Nothing is sent to RMF." className="h-11 px-5 rounded-full ring-1 ring-white/20 text-sm hover:ring-[#D4AF37]" data-testid={`button-mark-placed-${o.number}`}>2. Mark placed</button>
           <button onClick={() => act({ action: "recheck" })} className="text-xs text-white/50 hover:text-white">Re-check stock</button>
         </div>
       )}
@@ -217,7 +217,7 @@ function MetaPixel({ adminKey, m, onSaved }: { adminKey: string; m: { metaPixelI
   });
   return (
     <div className="rounded-2xl ring-1 ring-white/10 p-5 mt-4 text-sm">
-      <div className="font-display text-sm tracking-[0.15em] text-[#E3B651]">META PIXEL</div>
+      <div className="font-display text-sm tracking-[0.15em] text-[#D4AF37]">META PIXEL</div>
       <p className="text-white/60 mt-2">Tracks PageView, ViewContent, AddToCart, InitiateCheckout and Purchase (with order ID) for Facebook and Instagram ads. Conversions API (server-side Purchase): {m.capi ? <span className="text-emerald-400">on</span> : <span className="text-amber-400">add META_CAPI_TOKEN on Render to turn on</span>}.</p>
       <div className="flex flex-wrap gap-3 mt-3">
         <input value={id ?? m.metaPixelId} onChange={(e) => setId(e.target.value.replace(/\D/g, ""))} disabled={m.fromEnv} inputMode="numeric" placeholder="Pixel ID, e.g. 1234567890123456" className="flex-1 min-w-[220px] h-10 rounded-lg bg-white/5 ring-1 ring-white/10 px-3 text-white outline-none disabled:opacity-50" data-testid="input-meta-pixel" />
@@ -247,8 +247,8 @@ function SearchVisibility({ adminKey }: { adminKey: string }) {
   return (
     <div className="rounded-2xl ring-1 ring-white/10 p-5 mt-4 text-sm" data-testid="card-seo">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-sm tracking-[0.15em] text-[#E3B651]">SEARCH AND AI VISIBILITY</h2>
-        <button onClick={() => post.mutate({ run: true })} disabled={post.isPending} className="h-9 px-4 rounded-full ring-1 ring-white/20 hover:ring-[#E3B651] disabled:opacity-40" data-testid="button-run-seo">{post.isPending ? "Working…" : "Run now"}</button>
+        <h2 className="font-display text-sm tracking-[0.15em] text-[#D4AF37]">SEARCH AND AI VISIBILITY</h2>
+        <button onClick={() => post.mutate({ run: true })} disabled={post.isPending} className="h-9 px-4 rounded-full ring-1 ring-white/20 hover:ring-[#D4AF37] disabled:opacity-40" data-testid="button-run-seo">{post.isPending ? "Working…" : "Run now"}</button>
       </div>
       <p className="text-white/60 mt-2">After each catalog sync, the site refreshes its sitemap and product feed, checks its pages, and tells Bing and other search engines what changed.</p>
       <p className="mt-2">{Object.entries(d.kinds).map(([k, n]) => `${n} ${k === "page" ? "main" : k} pages`).join(" · ")}{d.status?.at ? <span className="text-white/50"> · last run {new Date(d.status.at).toLocaleString()}</span> : null}</p>
@@ -263,7 +263,7 @@ function SearchVisibility({ adminKey }: { adminKey: string }) {
       <div className="grid sm:grid-cols-2 gap-3 mt-5">
         {([["google", "Google Search Console code"], ["bing", "Bing Webmaster code"]] as const).map(([k, label]) => (
           <label key={k} className="block"><span className="text-xs text-white/55">{label}</span>
-            <span className="flex gap-2 mt-1"><input value={codes[k] ?? d.verification[k] ?? ""} onChange={(e) => setCodes({ ...codes, [k]: e.target.value })} placeholder="Paste the HTML tag" className="flex-1 min-w-0 h-10 rounded-lg bg-white/5 ring-1 ring-white/10 px-3 text-white outline-none focus:ring-[#E3B651]" data-testid={`input-verify-${k}`} />
+            <span className="flex gap-2 mt-1"><input value={codes[k] ?? d.verification[k] ?? ""} onChange={(e) => setCodes({ ...codes, [k]: e.target.value })} placeholder="Paste the HTML tag" className="flex-1 min-w-0 h-10 rounded-lg bg-white/5 ring-1 ring-white/10 px-3 text-white outline-none focus:ring-[#D4AF37]" data-testid={`input-verify-${k}`} />
               <button onClick={() => post.mutate({ [k]: codes[k] })} disabled={codes[k] === undefined || post.isPending} className="h-10 px-5 rounded-full gold-bg font-semibold disabled:opacity-40">Save</button></span></label>
         ))}
       </div>

@@ -1,3 +1,5 @@
+@font-face { font-family:Cinzel; src:url(/fonts/cinzel-latin-wght-normal.woff2) format("woff2"); font-weight:400 900; font-display:swap; }
+@font-face { font-family:Manrope; src:url(/fonts/manrope-latin-wght-normal.woff2) format("woff2"); font-weight:200 800; font-display:swap; }
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -107,12 +109,12 @@
   --opaque-button-border-intensity: 9;
   --elevate-1: rgba(255, 255, 255, 0.04);
   --elevate-2: rgba(255, 255, 255, 0.09);
-  --background: 270 30% 4%;
-  --foreground: 40 30% 94%;
-  --border: 270 20% 16%;
-  --card: 270 28% 7%;
+  --background: 263 72% 14%;
+  --foreground: 40 43% 93%;
+  --border: 263 45% 30%;
+  --card: 263 68% 20%;
   --card-foreground: 40 30% 94%;
-  --card-border: 270 22% 13%;
+  --card-border: 263 45% 30%;
   --sidebar: 0 0% 11%;
   --sidebar-foreground: 0 0% 98%;
   --sidebar-border: 0 0% 15%;
@@ -121,21 +123,21 @@
   --sidebar-accent: 0 0% 16%;
   --sidebar-accent-foreground: 0 0% 98%;
   --sidebar-ring: 221 83% 53%;
-  --popover: 270 28% 8%;
+  --popover: 263 68% 20%;
   --popover-foreground: 40 30% 94%;
-  --popover-border: 270 22% 16%;
-  --primary: 43 74% 52%;
+  --popover-border: 263 45% 30%;
+  --primary: 46 65% 52%;
   --primary-foreground: 270 40% 6%;
-  --secondary: 268 62% 38%;
+  --secondary: 263 68% 20%;
   --secondary-foreground: 40 30% 96%;
-  --muted: 270 20% 11%;
-  --muted-foreground: 270 10% 66%;
-  --accent: 268 40% 16%;
+  --muted: 263 68% 20%;
+  --muted-foreground: 40 25% 78%;
+  --accent: 263 60% 26%;
   --accent-foreground: 40 30% 94%;
   --destructive: 0 70% 52%;
   --destructive-foreground: 0 0% 98%;
-  --input: 270 18% 24%;
-  --ring: 43 74% 52%;
+  --input: 263 45% 36%;
+  --ring: 46 65% 52%;
   --chart-1: 221 83% 65%;
   --chart-2: 262 83% 68%;
   --chart-3: 173 58% 55%;
@@ -315,15 +317,12 @@
   }
 }
 
-html { background: hsl(270 30% 4%); }
+html { background: #1E0A3E; }
 body { font-family: Manrope, sans-serif; -webkit-font-smoothing: antialiased; }
 .font-display { font-family: Cinzel, serif; letter-spacing: .04em; }
-.font-script { font-family: "Great Vibes", cursive; }
-.gold-text { background: linear-gradient(180deg,#FBE7A1 0%,#E3B651 38%,#B8862B 62%,#F4D47C 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.gold-bg { background: linear-gradient(135deg,#F6DB8A 0%,#D9A83E 45%,#B07F25 70%,#EBC867 100%); color:#140A1F; }
-.gold-line { height:1px; background: linear-gradient(90deg,transparent,#D9A83E,transparent); }
-.purple-glow { background: radial-gradient(60% 60% at 70% 40%, rgba(110,40,190,.38), transparent 70%), radial-gradient(40% 50% at 10% 90%, rgba(217,168,62,.12), transparent 70%); }
-.fade-edges { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 82%, transparent 100%), linear-gradient(to bottom,#000 80%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 82%, transparent 100%); }
+.gold-text { background: linear-gradient(180deg,#F0D278 0%,#D4AF37 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.gold-bg { background: linear-gradient(135deg,#F0D278 0%,#D4AF37 60%,#F0D278 100%); color:#1E0A3E; }
+.gold-line { height:1px; background: linear-gradient(90deg,transparent,#D4AF37,transparent); }
 .product-img { background:#fff; }
 
 .no-scrollbar::-webkit-scrollbar{display:none}

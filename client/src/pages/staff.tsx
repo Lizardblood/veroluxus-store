@@ -15,7 +15,7 @@ async function call(key: string, path: string, body?: any) {
   return j;
 }
 const LABEL: Record<string, string> = { pending_payment: "Awaiting payment", paid: "Paid, not placed yet", placed: "Placed, awaiting tracking", shipped: "Shipped", delivered: "Delivered", cancelled: "Cancelled" };
-const input = "h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none focus:ring-[#E3B651] min-w-0";
+const input = "h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none focus:ring-[#D4AF37] min-w-0";
 const btn = "h-11 px-5 rounded-full text-sm font-semibold disabled:opacity-40";
 
 export default function Staff() {
@@ -66,7 +66,7 @@ function Row({ o, act, busy }: any) {
   const a = o.shipping_address;
   return (
     <div className="py-5 text-sm" data-testid={`staff-order-${o.number}`}>
-      <div className="flex flex-wrap justify-between gap-2"><span><b>{o.number}</b> <span className="text-[#F4D47C] ml-2">{LABEL[o.status]}</span></span><b>{money(o.totals.total)}{o.totals.refunded > 0 && <span className="text-white/60 font-normal"> · {money(o.totals.refunded)} refunded</span>}</b></div>
+      <div className="flex flex-wrap justify-between gap-2"><span><b>{o.number}</b> <span className="text-[#F0D278] ml-2">{LABEL[o.status]}</span></span><b>{money(o.totals.total)}{o.totals.refunded > 0 && <span className="text-white/60 font-normal"> · {money(o.totals.refunded)} refunded</span>}</b></div>
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-4 mt-3 text-white/70">
         <ul className="space-y-1">{o.items.map((l: any, i: number) => <li key={i}>{l.qty} × {l.product} <span className="text-white/50">({l.options})</span></li>)}</ul>
         <div className="sm:w-60">{a.name}<br />{a.address1}{a.address2 ? `, ${a.address2}` : ""}<br />{a.city}, {a.state} {a.zip}<br /><span className="text-white/50 break-all">{o.customer.email}</span></div>
@@ -76,7 +76,7 @@ function Row({ o, act, busy }: any) {
           act={(p, action, b) => act({ placed: "/placed", shipped: "/ship", delivered: "/deliver" }[action], { supplier: p.supplier, origin: p.origin, ...(action === "placed" ? { supplier_order_id: b.num } : b) })} />
       )}
       {!o.shipments && o.status === "paid" && <form onSubmit={(e) => { e.preventDefault(); act("/placed", { supplier: "RMF", supplier_order_id: n }); }} className="flex flex-col sm:flex-row gap-2 mt-4"><input aria-label="Supplier order number" value={n} onChange={(e) => setN(e.target.value)} placeholder="Supplier order number (optional)" className={`${input} sm:flex-1`} data-testid="input-staff-supplier" /><button disabled={busy} className={`${btn} gold-bg`} data-testid="button-staff-placed">Mark placed</button></form>}
-      {!o.shipments && o.status === "placed" && <form onSubmit={(e) => { e.preventDefault(); act("/ship", { tracking: t, carrier: c }); }} className="flex flex-col sm:flex-row gap-2 mt-4"><select aria-label="Carrier" value={c} onChange={(e) => setC(e.target.value)} className={`${input} [&>option]:bg-[#15111C]`}>{["USPS", "UPS", "FedEx", "DHL"].map((x) => <option key={x}>{x}</option>)}</select><input required aria-label="Tracking number" value={t} onChange={(e) => setT(e.target.value)} placeholder="Tracking number" className={`${input} sm:flex-1`} /><button disabled={busy} className={`${btn} gold-bg`}>Mark shipped and email customer</button></form>}
+      {!o.shipments && o.status === "placed" && <form onSubmit={(e) => { e.preventDefault(); act("/ship", { tracking: t, carrier: c }); }} className="flex flex-col sm:flex-row gap-2 mt-4"><select aria-label="Carrier" value={c} onChange={(e) => setC(e.target.value)} className={`${input} [&>option]:bg-[#2B1055]`}>{["USPS", "UPS", "FedEx", "DHL"].map((x) => <option key={x}>{x}</option>)}</select><input required aria-label="Tracking number" value={t} onChange={(e) => setT(e.target.value)} placeholder="Tracking number" className={`${input} sm:flex-1`} /><button disabled={busy} className={`${btn} gold-bg`}>Mark shipped and email customer</button></form>}
       {!o.shipments && o.status === "shipped" && <p className="mt-3 text-white/70">{o.tracking?.carrier} {o.tracking?.number} <button disabled={busy} onClick={() => act("/deliver", {})} className="ml-3 underline underline-offset-4">Mark delivered</button></p>}
     </div>
   );

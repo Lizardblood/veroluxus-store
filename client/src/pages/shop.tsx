@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { ArrowRight, Sparkles, Minus, Plus, X, Check, Lock, Package, Truck, CircleCheck, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useCart, money, img, type Card, type Config } from "@/lib/store";
-import { ProductCard, ProductSkeletons, TrustBar, Heartbeat, Logo } from "@/components/brand";
+import { ProductCard, ProductSkeletons, TrustBar, Logo } from "@/components/brand";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useToast } from "@/hooks/use-toast";
 import { useMeta } from "@/lib/meta";
@@ -21,101 +21,16 @@ import { isOffDuty, returnsShort } from "@shared/offduty";
 
 const wrap = "max-w-7xl mx-auto px-4 sm:px-6";
 const goldBtn = "gold-bg font-semibold rounded-full px-7 h-12 inline-flex items-center justify-center gap-2 hover:brightness-110 transition disabled:opacity-50";
-const ghostBtn = "rounded-full px-7 h-12 inline-flex items-center justify-center gap-2 ring-1 ring-white/20 hover:ring-[#E3B651] hover:text-[#E3B651] transition";
+const ghostBtn = "rounded-full px-7 h-12 inline-flex items-center justify-center gap-2 ring-1 ring-white/20 hover:ring-[#D4AF37] hover:text-[#D4AF37] transition";
 
 function SectionHead({ kicker, title, href }: { kicker: string; title: string; href?: string }) {
   return (
     <div className="flex items-end justify-between gap-4 mb-7">
       <div>
-        <div className="text-[11px] tracking-[0.3em] uppercase text-[#A779F0]">{kicker}</div>
+        <div className="text-[11px] tracking-[0.3em] uppercase text-[#F0D278]">{kicker}</div>
         <h2 className="font-display text-xl sm:text-2xl mt-2 gold-text">{title}</h2>
       </div>
-      {href && <Link href={href} className="text-sm text-white/70 hover:text-[#E3B651] inline-flex items-center gap-1 shrink-0">View all <ArrowRight size={15} /></Link>}
-    </div>
-  );
-}
-
-// ---------------- Home ----------------
-export function Home() {
-  const { data } = useQuery<{ reviews?: Review[]; offDuty?: Card[]; trending: Card[]; fresh: Card[]; total: number; categories: { name: string; count: number; from: number; image: string }[] }>({ queryKey: ["/api/home"] });
-  useMeta(HOME_META);
-  return (
-    <div>
-      <section className="relative overflow-hidden purple-glow">
-        <div className={`${wrap} grid grid-cols-1 lg:grid-cols-[1.1fr_.9fr] items-center gap-6 pt-10 lg:pt-6`}>
-          <div className="relative z-10 py-6 lg:py-20 text-center lg:text-left">
-            <div className="text-[11px] tracking-[0.35em] uppercase text-[#A779F0]">Premium medical apparel</div>
-            <h1 className="font-display font-semibold text-[34px] leading-[1.08] sm:text-5xl lg:text-[58px] mt-4 gold-text">Dressed for<br className="hidden sm:block" /> the long shift.</h1>
-            <p className="font-script text-3xl sm:text-4xl text-[#A779F0] mt-4">Work in Style. Care with Confidence.</p>
-            <p className="text-white/65 mt-5 max-w-md mx-auto lg:mx-0 leading-relaxed">Scrubs, jogger sets and lab coats in poplin, stretch and microfiber. 36 colors, 50+ prints, sizes XXS to 14X.</p>
-            <div className="flex flex-wrap gap-3 mt-8 justify-center lg:justify-start">
-              <Link href="/shop" className={goldBtn} data-testid="button-shop-now">Shop the collection <ArrowRight size={17} /></Link>
-              <Link href="/collections/scrub-sets" className={ghostBtn} data-testid="button-shop-sets">Scrub sets</Link>
-            </div>
-            <button onClick={() => window.dispatchEvent(new CustomEvent("vx:open-chat", { detail: { prefill: "I'm looking for " } }))} className="mt-5 inline-flex items-center gap-2 text-[13.5px] text-white/65 hover:text-[#F4D47C] transition" data-testid="button-hero-assistant">
-              <Sparkles size={15} className="text-[#E3B651]" />Don't want to browse? Just tell us what you need.<ArrowRight size={14} />
-            </button>
-            <Heartbeat className="w-64 mt-10 mx-auto lg:mx-0" />
-          </div>
-          <div className="relative mx-auto w-full max-w-[420px] lg:max-w-[460px] self-end">
-            <div className="absolute inset-x-6 bottom-0 h-3/4 rounded-t-full bg-gradient-to-t from-[#5B1FA6]/50 to-transparent blur-2xl" />
-            <img src="/ambassador.jpg" alt="Veroluxus Scrubs ambassador in royal purple scrubs" width={500} height={1024} className="relative w-full h-auto fade-edges max-h-[640px] object-cover object-top" />
-          </div>
-        </div>
-        <div className="h-[3px] gold-bg opacity-90" />
-      </section>
-
-      <div className={`${wrap} -mt-0 pt-10`}><TrustBar /></div>
-
-      <section className={`${wrap} pt-20`}>
-        <SectionHead kicker="What nurses are buying now" title="Trending this week" href="/shop" />
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8">
-          {data ? data.trending.slice(0, 8).map((p) => <ProductCard key={p.id} p={p} />) : <ProductSkeletons />}
-        </div>
-      </section>
-
-      {data?.offDuty && (
-        <section className={`${wrap} pt-20`} data-testid="section-off-duty">
-          <SectionHead kicker="Off-Duty" title="For after clock-out" href="/collections/off-duty" />
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8">{data.offDuty.slice(0, 4).map((p) => <ProductCard key={p.id} p={p} />)}</div>
-        </section>
-      )}
-
-      <section className={`${wrap} pt-20`}>
-        <SectionHead kicker="Find your fit" title="Shop by category" />
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {(data?.categories || []).filter((c) => c.count >= 8 && c.name !== "More").slice(0, 6).map((c) => (
-            <Link key={c.name} href={shopHref({ category: c.name })} className="group rounded-xl overflow-hidden ring-1 ring-white/5 hover:ring-[#E3B651]/60 transition bg-[#0B0812]" data-testid={`link-category-${c.name}`}>
-              <div className="aspect-square product-img"><img src={img(c.image, 400)} alt="" loading="lazy" className="w-full h-full object-contain p-3 group-hover:scale-[1.03] transition-transform duration-500" /></div>
-              <div className="p-3"><div className="text-sm font-semibold">{c.name}</div><div className="text-xs text-white/50">{c.count} styles · from {money(c.from)}</div></div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className={`${wrap} pt-20`}>
-        <div className="relative rounded-3xl overflow-hidden ring-1 ring-[#E3B651]/25 bg-gradient-to-br from-[#2A0D4F] via-[#14081F] to-[#07050B] p-8 sm:p-12 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-          <div>
-            <div className="text-[11px] tracking-[0.3em] uppercase text-[#E3B651]">The Veroluxus standard</div>
-            <h2 className="font-display text-2xl sm:text-3xl mt-3 text-white">Luxury feel. Shift-proof build.</h2>
-            <p className="text-white/65 mt-4 leading-relaxed">Breathable poplin for 12-hour days, four-way stretch for constant motion, and soft microfiber that holds its color wash after wash. Every style comes in sizes most brands skip.</p>
-            <Link href="/collections/stretch-scrubs" className={`${goldBtn} mt-7`}>Explore stretch scrubs <ArrowRight size={17} /></Link>
-          </div>
-          <div className="grid grid-cols-3 gap-3 text-center">
-            {[["36", "Solid colors"], ["50+", "Prints"], ["14X", "Extended sizes"]].map(([n, l]) => (
-              <div key={l} className="rounded-2xl bg-black/30 ring-1 ring-white/10 py-6"><div className="font-display text-2xl sm:text-3xl gold-text">{n}</div><div className="text-[11px] text-white/60 mt-1 uppercase tracking-wider">{l}</div></div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className={`${wrap} pt-20`}>
-        <SectionHead kicker="Just landed" title="New arrivals" href="/shop?sort=new" />
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8">
-          {data ? data.fresh.map((p) => <ProductCard key={p.id} p={p} />) : <ProductSkeletons />}
-        </div>
-      </section>
-      <div className={wrap}><Reviews list={data?.reviews} title="From verified buyers" showProduct /></div>
+      {href && <Link href={href} className="text-sm text-white/70 hover:text-[#D4AF37] inline-flex items-center gap-1 shrink-0">View all <ArrowRight size={15} /></Link>}
     </div>
   );
 }
@@ -142,11 +57,11 @@ export function Shop({ slug }: { slug?: string }) {
   const go = (href: string) => { navigate(href); window.scrollTo({ top: 0 }); };
   const Chip = ({ k, v, n }: { k: string; v: string; n?: number }) => {
     const on = get(k) === v, href = hrefWith(k, on ? "" : v);
-    return <Link href={href} rel={href.startsWith("/shop?") ? "nofollow" : undefined} aria-current={on ? "true" : undefined} onClick={() => window.scrollTo({ top: 0 })} className={`px-3.5 h-9 rounded-full text-[13px] whitespace-nowrap ring-1 transition inline-flex items-center ${on ? "gold-bg ring-transparent font-semibold" : "ring-white/15 text-white/75 hover:ring-[#E3B651]/60"}`} data-testid={`chip-${k}-${v}`}>{v}{n != null && <span className="opacity-50 ml-1">{n}</span>}</Link>;
+    return <Link href={href} rel={href.startsWith("/shop?") ? "nofollow" : undefined} aria-current={on ? "true" : undefined} onClick={() => window.scrollTo({ top: 0 })} className={`px-3.5 h-9 rounded-full text-[13px] whitespace-nowrap ring-1 transition inline-flex items-center ${on ? "gold-bg ring-transparent font-semibold" : "ring-white/15 text-white/75 hover:ring-[#D4AF37]/60"}`} data-testid={`chip-${k}-${v}`}>{v}{n != null && <span className="opacity-50 ml-1">{n}</span>}</Link>;
   };
   const bits = [get("fabric"), get("audience"), get("category")].filter(Boolean).join(" · ");
   const title = c?.h1 || (get("q") ? `Results for “${get("q")}”` : bits || (get("plus") ? "Plus size" : "All scrubs & uniforms"));
-  const arrow = "h-11 w-11 rounded-full ring-1 ring-white/15 grid place-items-center hover:ring-[#E3B651] transition";
+  const arrow = "h-11 w-11 rounded-full ring-1 ring-white/15 grid place-items-center hover:ring-[#D4AF37] transition";
   return (
     <div className={`${wrap} pt-10`}>
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
@@ -156,11 +71,11 @@ export function Shop({ slug }: { slug?: string }) {
           {c && <p className="text-[15px] text-white/70 leading-relaxed mt-2.5" data-testid="text-collection-intro">{c.intro}</p>}
           <p className="text-sm text-white/50 mt-1.5">{data ? `${data.total} styles` : "\u00a0"}
             <span className="text-white/25 mx-2">·</span>
-            <button onClick={() => window.dispatchEvent(new CustomEvent("vx:open-chat", { detail: { prefill: "I'm looking for " } }))} className="inline-flex items-center gap-1 text-white/60 hover:text-[#F4D47C] transition" data-testid="button-shop-assistant"><Sparkles size={13} className="text-[#E3B651]" />Describe it and we'll find it</button>
+            <button onClick={() => window.dispatchEvent(new CustomEvent("vx:open-chat", { detail: { prefill: "I'm looking for " } }))} className="inline-flex items-center gap-1 text-white/60 hover:text-[#F0D278] transition" data-testid="button-shop-assistant"><Sparkles size={13} className="text-[#D4AF37]" />Describe it and we'll find it</button>
           </p>
         </div>
         <form onSubmit={(e) => { e.preventDefault(); const t = q.trim(); go(c ? shopHref({ q: t }) : hrefWith("q", t)); }} className="flex gap-2 w-full md:w-auto">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search jogger, lab coat, V-neck…" aria-label="Search styles" className="flex-1 min-w-0 md:w-72 h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-5 text-sm outline-none focus:ring-[#E3B651]" data-testid="input-search" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search jogger, lab coat, V-neck…" aria-label="Search styles" className="flex-1 min-w-0 md:w-72 h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-5 text-sm outline-none focus:ring-[#D4AF37]" data-testid="input-search" />
           <select value={get("sort") || "trending"} onChange={(e) => go(hrefWith("sort", e.target.value === "trending" ? "" : e.target.value))} aria-label="Sort" className="h-11 rounded-full bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none" data-testid="select-sort">
             <option value="trending">Trending</option><option value="new">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option>
           </select>
@@ -172,7 +87,7 @@ export function Shop({ slug }: { slug?: string }) {
             {(data?.facets[k] || []).filter((f) => f.v && f.v !== "Other" && f.v !== "More").map((f) => <Chip key={f.v} k={k} v={f.v} n={f.n} />)}
           </div>
         ))}
-        {(c || get("q") || bits || get("plus")) && <Link href="/shop" className="inline-block text-xs text-[#E3B651] underline underline-offset-4" data-testid="button-clear-filters">Clear all filters</Link>}
+        {(c || get("q") || bits || get("plus")) && <Link href="/shop" className="inline-block text-xs text-[#D4AF37] underline underline-offset-4" data-testid="button-clear-filters">Clear all filters</Link>}
       </div>
       <h2 className="sr-only">Styles</h2>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-9 mt-9">
@@ -193,10 +108,10 @@ export function Shop({ slug }: { slug?: string }) {
           <div className="space-y-8">
             {c.about.map((x) => <section key={x.h}><h2 className="font-display text-lg gold-text">{x.h}</h2><p className="text-[15px] text-white/70 leading-relaxed mt-2.5">{x.p}</p></section>)}
             <div className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
-              {c.guides.map((g) => guideBySlug(g)!).map((g) => <Link key={g.slug} href={`/guides/${g.slug}`} className="text-[#E3B651] underline underline-offset-4 hover:text-[#F4D47C]">{g.h1}</Link>)}
+              {c.guides.map((g) => guideBySlug(g)!).map((g) => <Link key={g.slug} href={`/guides/${g.slug}`} className="text-[#D4AF37] underline underline-offset-4 hover:text-[#F0D278]">{g.h1}</Link>)}
             </div>
             <div><h2 className="font-display text-lg gold-text">More to browse</h2>
-              <div className="flex flex-wrap gap-2.5 mt-3.5">{c.related.map((r) => collectionBySlug(r)!).map((r) => <Link key={r.slug} href={`/collections/${r.slug}`} className="h-11 px-5 rounded-full ring-1 ring-white/20 inline-flex items-center text-sm hover:ring-[#E3B651] hover:text-[#E3B651] transition">{r.h1}</Link>)}</div></div>
+              <div className="flex flex-wrap gap-2.5 mt-3.5">{c.related.map((r) => collectionBySlug(r)!).map((r) => <Link key={r.slug} href={`/collections/${r.slug}`} className="h-11 px-5 rounded-full ring-1 ring-white/20 inline-flex items-center text-sm hover:ring-[#D4AF37] hover:text-[#D4AF37] transition">{r.h1}</Link>)}</div></div>
           </div>
           <Faq items={c.faq} />
         </div>
@@ -231,7 +146,7 @@ function Gallery({ images, title }: { images: string[]; title: string }) {
     document.body.style.overflow = "hidden"; window.addEventListener("keydown", k);
     return () => { document.body.style.overflow = ""; window.removeEventListener("keydown", k); };
   }, [zoom, idx]);
-  const arrow = "absolute top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/55 backdrop-blur grid place-items-center text-white ring-1 ring-white/15 hover:ring-[#E3B651] transition disabled:opacity-0";
+  const arrow = "absolute top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/55 backdrop-blur grid place-items-center text-white ring-1 ring-white/15 hover:ring-[#D4AF37] transition disabled:opacity-0";
   const dots = (light = false) => n > 1 && (
     <div className="flex justify-center gap-1.5 mt-3" role="tablist">
       {images.map((_, i) => <button key={i} onClick={() => go(i, zoom ? zTrack.current : track.current)} aria-label={`Image ${i + 1}`} className={`h-1.5 rounded-full transition-all ${i === idx ? "w-6 gold-bg" : `w-1.5 ${light ? "bg-white/40" : "bg-white/25"}`}`} />)}
@@ -257,15 +172,15 @@ function Gallery({ images, title }: { images: string[]; title: string }) {
       {n > 1 && (
         <div className="hidden md:flex gap-2.5 mt-3 overflow-x-auto pb-1">
           {images.map((s, i) => (
-            <button key={s + i} onClick={() => go(i)} className={`shrink-0 w-[72px] h-[88px] rounded-lg overflow-hidden product-img ring-2 transition ${i === idx ? "ring-[#E3B651]" : "ring-transparent opacity-70 hover:opacity-100"}`} data-testid={`button-thumb-${i}`}>
+            <button key={s + i} onClick={() => go(i)} className={`shrink-0 w-[72px] h-[88px] rounded-lg overflow-hidden product-img ring-2 transition ${i === idx ? "ring-[#D4AF37]" : "ring-transparent opacity-70 hover:opacity-100"}`} data-testid={`button-thumb-${i}`}>
               <img src={img(s, 200)} alt="" className="w-full h-full object-contain p-1" />
             </button>
           ))}
         </div>
       )}
       {zoom && createPortal(
-        <div className="fixed inset-0 z-[100] bg-[#07050B] flex flex-col" role="dialog" aria-modal="true" data-testid="gallery-lightbox">
-          <div className="flex justify-between items-center p-4 text-sm text-white/70"><span>{idx + 1} / {n}</span><button onClick={() => setZoom(false)} className="w-10 h-10 rounded-full ring-1 ring-white/20 grid place-items-center hover:ring-[#E3B651]" aria-label="Close" data-testid="button-lightbox-close"><X size={18} /></button></div>
+        <div className="fixed inset-0 z-[100] bg-[#1E0A3E] flex flex-col" role="dialog" aria-modal="true" data-testid="gallery-lightbox">
+          <div className="flex justify-between items-center p-4 text-sm text-white/70"><span>{idx + 1} / {n}</span><button onClick={() => setZoom(false)} className="w-10 h-10 rounded-full ring-1 ring-white/20 grid place-items-center hover:ring-[#D4AF37]" aria-label="Close" data-testid="button-lightbox-close"><X size={18} /></button></div>
           <div className="relative flex-1 min-h-0">
             <div ref={zTrack} onScroll={() => onScroll(zTrack.current)} className="flex h-full overflow-x-auto snap-x snap-mandatory no-scrollbar" style={{ scrollbarWidth: "none" }}>
               {images.map((s, i) => (
@@ -289,35 +204,35 @@ function Gallery({ images, title }: { images: string[]; title: string }) {
 function ProductDetails({ d, fallback, sizes = [], garment }: { d: Details | null; fallback: string; sizes?: string[]; garment?: boolean }) {
   const [unit, setUnit] = useState(0);
   if (!d || (!d.intro.length && !d.features.length && !d.charts.length && !d.care.length)) {
-    return fallback ? <div className="mt-8"><div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-3">DETAILS</div><p className="text-sm text-white/65 leading-relaxed">{fallback.slice(0, 900)}</p></div> : null;
+    return fallback ? <div className="mt-8"><div className="font-display text-sm tracking-[0.2em] text-[#D4AF37] mb-3">DETAILS</div><p className="text-sm text-white/65 leading-relaxed">{fallback.slice(0, 900)}</p></div> : null;
   }
   const chart = d.charts[Math.min(unit, d.charts.length - 1)];
   return (
     <div className="mt-9 space-y-7">
       {(d.intro.length > 0 || d.features.length > 0) && (
         <div>
-          <div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-3">DETAILS</div>
+          <div className="font-display text-sm tracking-[0.2em] text-[#D4AF37] mb-3">DETAILS</div>
           {d.intro.map((t, i) => <p key={i} className="text-sm text-white/70 leading-relaxed mb-3">{t}</p>)}
-          {d.features.length > 0 && <ul className="grid sm:grid-cols-2 gap-x-6 gap-y-2 mt-2">{d.features.map((f, i) => <li key={i} className="flex gap-2.5 text-sm text-white/75"><Check size={15} className="text-[#E3B651] shrink-0 mt-0.5" />{f}</li>)}</ul>}
+          {d.features.length > 0 && <ul className="grid sm:grid-cols-2 gap-x-6 gap-y-2 mt-2">{d.features.map((f, i) => <li key={i} className="flex gap-2.5 text-sm text-white/75"><Check size={15} className="text-[#D4AF37] shrink-0 mt-0.5" />{f}</li>)}</ul>}
         </div>
       )}
       {chart && (
         <div id="size-chart" className="scroll-mt-28">
           <div className="flex items-center justify-between mb-3">
-            <div className="font-display text-sm tracking-[0.2em] text-[#E3B651]">SIZE CHART</div>
+            <div className="font-display text-sm tracking-[0.2em] text-[#D4AF37]">SIZE CHART</div>
             {d.charts.length > 1 && <div className="flex rounded-full ring-1 ring-white/15 p-0.5 text-xs">{d.charts.map((_, i) => <button key={i} onClick={() => setUnit(i)} className={`px-3 py-1 rounded-full ${i === unit ? "gold-bg font-semibold" : "text-white/60"}`}>{i === 0 ? "Inches" : i === 1 ? "Centimeters" : `Chart ${i + 1}`}</button>)}</div>}
           </div>
           <div className="overflow-x-auto rounded-xl ring-1 ring-white/10" data-testid="table-size-chart">
             <table className="w-full text-[13px] whitespace-nowrap">
-              <thead><tr className="bg-white/[0.06]">{chart.head.map((h, i) => <th key={i} className={`px-3.5 py-2.5 font-semibold text-white/90 ${i === 0 ? "text-left sticky left-0 bg-[#15111C]" : "text-center"}`}>{h}</th>)}</tr></thead>
-              <tbody>{chart.rows.map((r, ri) => <tr key={ri} className="border-t border-white/[0.06] odd:bg-white/[0.015]">{r.map((c, ci) => <td key={ci} className={`px-3.5 py-2 ${ci === 0 ? "font-semibold text-[#F4D47C] sticky left-0 bg-[#0D0A12]" : "text-center text-white/70"}`}>{c}</td>)}</tr>)}</tbody>
+              <thead><tr className="bg-white/[0.06]">{chart.head.map((h, i) => <th key={i} className={`px-3.5 py-2.5 font-semibold text-white/90 ${i === 0 ? "text-left sticky left-0 bg-[#2B1055]" : "text-center"}`}>{h}</th>)}</tr></thead>
+              <tbody>{chart.rows.map((r, ri) => <tr key={ri} className="border-t border-white/[0.06] odd:bg-white/[0.015]">{r.map((c, ci) => <td key={ci} className={`px-3.5 py-2 ${ci === 0 ? "font-semibold text-[#F0D278] sticky left-0 bg-[#1E0A3E]" : "text-center text-white/70"}`}>{c}</td>)}</tr>)}</tbody>
             </table>
           </div>
           <p className="text-xs text-white/45 mt-2">{garment ? "These are measurements of the garment laid flat, not your body. Compare them with one you already own." : "Body measurements. Between sizes? We recommend sizing up."}{sizes.some((s) => /^1[34]X/.test(s)) && !chart.rows.some((r) => /^1[34]X/.test(sizeName(r[0]))) ? " The chart stops at 12X. For 13X or 14X, send us your chest and hip measurements before you order so we can confirm the fit." : ""}</p>
         </div>
       )}
       {d.care.length > 0 && (
-        <div><div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-3">CARE</div><ul className="space-y-1.5">{d.care.map((c, i) => <li key={i} className="text-sm text-white/65 flex gap-2.5"><span className="text-[#E3B651]">·</span>{c}</li>)}</ul></div>
+        <div><div className="font-display text-sm tracking-[0.2em] text-[#D4AF37] mb-3">CARE</div><ul className="space-y-1.5">{d.care.map((c, i) => <li key={i} className="text-sm text-white/65 flex gap-2.5"><span className="text-[#D4AF37]">·</span>{c}</li>)}</ul></div>
       )}
     </div>
   );
@@ -357,14 +272,14 @@ export function Product({ id, preview }: { id: string; preview?: boolean }) {
   };
   return (
     <div className={`${wrap} pt-8`}>
-      {preview && <p className="mb-5 rounded-xl ring-1 ring-[#E3B651]/50 bg-[#E3B651]/[0.07] px-4 py-3 text-sm" data-testid="text-preview">Private preview. Customers can't see this page yet, and it can't be ordered.</p>}
+      {preview && <p className="mb-5 rounded-xl ring-1 ring-[#D4AF37]/50 bg-[#D4AF37]/[0.07] px-4 py-3 text-sm" data-testid="text-preview">Private preview. Customers can't see this page yet, and it can't be ordered.</p>}
       <div className="text-xs text-white/45 mb-5"><Link href="/" className="hover:text-white">Home</Link> / <Link href="/shop" className="hover:text-white">Shop</Link> / <Link href={shopHref({ category: data.category })} className="hover:text-white">{collectionFor("category", data.category)?.h1 || data.category}</Link></div>
       <div className="grid grid-cols-1 md:grid-cols-[1.05fr_1fr] gap-8 lg:gap-14">
         <div className="md:sticky md:top-28 self-start -mx-4 sm:mx-0 px-4 sm:px-0"><Gallery images={data.images} title={data.title} /></div>
         <div className="pb-24 md:pb-0">
-          <div className="flex gap-2">{data.trending && <span className="gold-bg text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">Trending</span>}{data.isNew && <span className="bg-[#5B1FA6] text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">New</span>}</div>
+          <div className="flex gap-2">{data.trending && <span className="gold-bg text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">Trending</span>}{data.isNew && <span className="bg-[#2B1055] text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">New</span>}</div>
           <h1 className="font-display text-xl sm:text-2xl leading-snug mt-3 text-white" data-testid="text-product-title">{data.title}</h1>
-          <div className="text-2xl font-semibold text-[#E3B651] mt-3" data-testid="text-product-price">{money(unitPrice)}</div>
+          <div className="text-2xl font-semibold text-[#D4AF37] mt-3" data-testid="text-product-price">{money(unitPrice)}</div>
           <div className="text-xs text-white/50 mt-1">{cfg && `Free shipping over ${money(cfg.freeShipOver)}`}</div>
           <div className="gold-line my-6" />
           {choices.map((c) => {
@@ -375,12 +290,12 @@ export function Product({ id, preview }: { id: string; preview?: boolean }) {
               <div key={c.name} id={`choice-${c.name}`} className="mb-6 scroll-mt-28">
                 <div className="flex items-baseline justify-between mb-2.5 text-sm">
                   <div><span className={err ? "text-red-400" : "text-white/55"}>{c.name}:</span> <span className="font-semibold">{picked ? prettySize(picked) : <span className={err ? "text-red-400 font-normal" : "text-white/40 font-normal"}>Select a {c.name.toLowerCase()}</span>}</span></div>
-                  {c.name === "Size" && data.details?.charts.length ? <a href="#size-chart" onClick={(e) => { e.preventDefault(); document.getElementById("size-chart")?.scrollIntoView({ behavior: "smooth" }); }} className="text-xs underline underline-offset-4 text-white/60 hover:text-[#E3B651]">Size chart</a> : null}
+                  {c.name === "Size" && data.details?.charts.length ? <a href="#size-chart" onClick={(e) => { e.preventDefault(); document.getElementById("size-chart")?.scrollIntoView({ behavior: "smooth" }); }} className="text-xs underline underline-offset-4 text-white/60 hover:text-[#D4AF37]">Size chart</a> : null}
                 </div>
                 {c.name === "Color" ? (
                   <div className="flex flex-wrap gap-2.5">
                     {c.values.map((v) => (
-                      <button key={v.v} onClick={() => pick(v.v)} title={v.v} aria-label={v.v} aria-pressed={picked === v.v} className={`group flex items-center gap-2 h-10 pl-1.5 pr-3.5 rounded-full ring-1 transition text-[13px] ${picked === v.v ? "ring-[#E3B651] bg-[#E3B651]/10 text-[#F4D47C] font-semibold" : "ring-white/15 hover:ring-white/40 text-white/80"}`} data-testid={`button-color-${v.v}`}>
+                      <button key={v.v} onClick={() => pick(v.v)} title={v.v} aria-label={v.v} aria-pressed={picked === v.v} className={`group flex items-center gap-2 h-10 pl-1.5 pr-3.5 rounded-full ring-1 transition text-[13px] ${picked === v.v ? "ring-[#D4AF37] bg-[#D4AF37]/10 text-[#F0D278] font-semibold" : "ring-white/15 hover:ring-white/40 text-white/80"}`} data-testid={`button-color-${v.v}`}>
                         <span className="w-7 h-7 rounded-full ring-1 ring-white/25 shadow-inner" style={{ background: v.hex || "#888" }} />{v.v}
                       </button>
                     ))}
@@ -388,7 +303,7 @@ export function Product({ id, preview }: { id: string; preview?: boolean }) {
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {c.values.map((v) => (
-                      <button key={v.v} onClick={() => pick(v.v)} aria-pressed={picked === v.v} className={`min-w-[52px] h-11 px-3.5 rounded-lg text-[13px] ring-1 transition flex flex-col items-center justify-center leading-tight ${picked === v.v ? "ring-[#E3B651] bg-[#E3B651]/10 text-[#F4D47C] font-semibold" : err ? "ring-red-400/50" : "ring-white/15 hover:ring-white/40"}`} data-testid={`button-size-${v.v}`}>
+                      <button key={v.v} onClick={() => pick(v.v)} aria-pressed={picked === v.v} className={`min-w-[52px] h-11 px-3.5 rounded-lg text-[13px] ring-1 transition flex flex-col items-center justify-center leading-tight ${picked === v.v ? "ring-[#D4AF37] bg-[#D4AF37]/10 text-[#F0D278] font-semibold" : err ? "ring-red-400/50" : "ring-white/15 hover:ring-white/40"}`} data-testid={`button-size-${v.v}`}>
                         <span>{prettySize(v.v)}</span>{v.addPrice > 0 && <span className="text-[10px] text-white/45 font-normal">+{money(v.addPrice).replace(".00", "")}</span>}
                       </button>
                     ))}
@@ -415,13 +330,13 @@ export function Product({ id, preview }: { id: string; preview?: boolean }) {
                         if (fit) { setSel(fit.options); return; }
                       }
                       setSel(next);
-                    }} className={`min-w-[48px] h-10 px-3.5 rounded-lg text-[13px] ring-1 transition ${on ? "ring-[#E3B651] bg-[#E3B651]/10 text-[#F4D47C] font-semibold" : ok ? "ring-white/15 hover:ring-white/40" : "ring-white/5 text-white/30 line-through"}`} data-testid={`button-option-${oi}-${v}`}>{prettySize(v)}</button>
+                    }} className={`min-w-[48px] h-10 px-3.5 rounded-lg text-[13px] ring-1 transition ${on ? "ring-[#D4AF37] bg-[#D4AF37]/10 text-[#F0D278] font-semibold" : ok ? "ring-white/15 hover:ring-white/40" : "ring-white/5 text-white/30 line-through"}`} data-testid={`button-option-${oi}-${v}`}>{prettySize(v)}</button>
                   );
                 })}
               </div>
             </div>
           ))}
-          <div className="flex gap-3 items-center fixed md:static bottom-0 inset-x-0 z-30 bg-[#07050B]/95 md:bg-transparent backdrop-blur md:backdrop-blur-none p-4 md:p-0 border-t border-white/10 md:border-0">
+          <div className="flex gap-3 items-center fixed md:static bottom-0 inset-x-0 z-30 bg-[#1E0A3E]/95 md:bg-transparent backdrop-blur md:backdrop-blur-none p-4 md:p-0 border-t border-white/10 md:border-0">
             <div className="flex items-center h-12 rounded-full ring-1 ring-white/15">
               <button onClick={() => setQty(Math.max(1, qty - 1))} className="w-11 h-full grid place-items-center" aria-label="Decrease" data-testid="button-qty-minus"><Minus size={16} /></button>
               <span className="w-6 text-center text-sm" data-testid="text-qty">{qty}</span>
@@ -433,10 +348,10 @@ export function Product({ id, preview }: { id: string; preview?: boolean }) {
           </div>
           {data.logoCopy && <p className="mt-7 text-sm text-white/80 leading-relaxed" data-testid="text-logo-copy"><b className="text-white">Finished with the Veroluxus logo.</b> Embroidered at the left chest, with our monogram stitched on the pants.</p>}
           <ul className="mt-7 space-y-2.5 text-sm text-white/70">
-            <li className="flex gap-2.5"><Truck size={17} className="text-[#E3B651] shrink-0" /> {data.offDuty?.delivery || "Ships from our US partner in 3–7 business days"}</li>
-            <li className="flex gap-2.5"><Lock size={17} className="text-[#E3B651] shrink-0" /> Secure, encrypted checkout</li>
-            <li className="flex gap-2.5"><Package size={17} className="text-[#E3B651] shrink-0" /> Tracking emailed as soon as it ships</li>
-            {data.offDuty && <li className="flex gap-2.5" data-testid="text-offduty-returns"><RotateCcw size={17} className="text-[#E3B651] shrink-0" /><span>{data.offDuty.returns}. <Link href="/returns" className="underline hover:text-white">Returns</Link></span></li>}
+            <li className="flex gap-2.5"><Truck size={17} className="text-[#D4AF37] shrink-0" /> {data.offDuty?.delivery || "Ships from our US partner in 3–7 business days"}</li>
+            <li className="flex gap-2.5"><Lock size={17} className="text-[#D4AF37] shrink-0" /> Secure, encrypted checkout</li>
+            <li className="flex gap-2.5"><Package size={17} className="text-[#D4AF37] shrink-0" /> Tracking emailed as soon as it ships</li>
+            {data.offDuty && <li className="flex gap-2.5" data-testid="text-offduty-returns"><RotateCcw size={17} className="text-[#D4AF37] shrink-0" /><span>{data.offDuty.returns}. <Link href="/returns" className="underline hover:text-white">Returns</Link></span></li>}
           </ul>
           <ProductDetails sizes={(choices.find((c) => c.name === "Size")?.values || []).map((v) => sizeName(v.v))} d={data.details} fallback={data.body} garment={!!data.offDuty} />
         </div>
@@ -459,11 +374,11 @@ export function CartDrawer() {
   const left = cfg ? Math.max(0, cfg.freeShipOver - cart.subtotal) : 0;
   return (
     <Sheet open={cart.open} onOpenChange={cart.setOpen}>
-      <SheetContent className="w-full sm:max-w-md bg-[#0A0710] border-white/10 flex flex-col p-0">
+      <SheetContent className="w-full sm:max-w-md bg-[#1E0A3E] border-white/10 flex flex-col p-0">
         <SheetHeader className="p-5 border-b border-white/10"><SheetTitle className="font-display gold-text text-left">Your bag ({cart.count})</SheetTitle></SheetHeader>
         {cfg && cart.count > 0 && (
           <div className="px-5 pt-4">
-            <div className="text-xs text-white/70">{left > 0 ? <>You're <b className="text-[#E3B651]">{money(left)}</b> away from free shipping</> : <span className="text-[#E3B651] font-semibold">You've unlocked free shipping</span>}</div>
+            <div className="text-xs text-white/70">{left > 0 ? <>You're <b className="text-[#D4AF37]">{money(left)}</b> away from free shipping</> : <span className="text-[#D4AF37] font-semibold">You've unlocked free shipping</span>}</div>
             <div className="h-1.5 rounded-full bg-white/10 mt-2 overflow-hidden"><div className="h-full gold-bg" style={{ width: `${Math.min(100, (cart.subtotal / cfg.freeShipOver) * 100)}%` }} /></div>
           </div>
         )}
@@ -481,7 +396,7 @@ export function CartDrawer() {
                     <span className="w-5 text-center text-xs">{l.qty}</span>
                     <button onClick={() => cart.setQty(l.key, l.qty + 1)} className="w-8 grid place-items-center" aria-label="Increase"><Plus size={13} /></button>
                   </div>
-                  <div className="text-sm font-semibold text-[#E3B651]">{money(l.price * l.qty)}</div>
+                  <div className="text-sm font-semibold text-[#D4AF37]">{money(l.price * l.qty)}</div>
                 </div>
               </div>
               <button onClick={() => cart.setQty(l.key, 0)} className="self-start text-white/40 hover:text-white" aria-label="Remove" data-testid={`button-remove-${l.variantId}`}><X size={16} /></button>
@@ -544,19 +459,19 @@ export function Checkout() {
   const field = (k: keyof typeof f, label: string, props: any = {}) => (
     <label className={`block ${props.className || ""}`}>
       <span className="text-xs text-white/60">{label}</span>
-      <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} {...props} className={`mt-1.5 w-full h-12 rounded-xl bg-white/5 ring-1 ${err[k] ? "ring-red-500" : "ring-white/10"} px-4 text-sm outline-none focus:ring-[#E3B651]`} data-testid={`input-${k}`} />
+      <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} {...props} className={`mt-1.5 w-full h-12 rounded-xl bg-white/5 ring-1 ${err[k] ? "ring-red-500" : "ring-white/10"} px-4 text-sm outline-none focus:ring-[#D4AF37]`} data-testid={`input-${k}`} />
       {err[k] && <span className="text-xs text-red-400 mt-1 block">{err[k]}</span>}
     </label>
   );
   return (
     <div className={`${wrap} pt-10`}>
       <h1 className="font-display text-2xl gold-text">Checkout</h1>
-      {cfg && !cfg.livepayments && <div className="mt-4 rounded-xl ring-1 ring-[#A779F0]/40 bg-[#5B1FA6]/15 px-4 py-3 text-sm text-white/80" data-testid="text-test-mode">Preview mode: card payments aren't connected yet, so placing an order runs the full order flow without charging anyone.</div>}
+      {cfg && !cfg.livepayments && <div className="mt-4 rounded-xl ring-1 ring-[#F0D278]/40 bg-[#2B1055]/15 px-4 py-3 text-sm text-white/80" data-testid="text-test-mode">Preview mode: card payments aren't connected yet, so placing an order runs the full order flow without charging anyone.</div>}
       <form onSubmit={submit} className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-10 mt-8">
         <div className="space-y-8">
-          <div><div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-4">CONTACT</div>
+          <div><div className="font-display text-sm tracking-[0.2em] text-[#D4AF37] mb-4">CONTACT</div>
             <div className="grid sm:grid-cols-2 gap-4">{field("email", "Email", { type: "email", autoComplete: "email" })}{field("phone", "Phone (optional, for delivery updates)", { type: "tel", autoComplete: "tel" })}</div></div>
-          <div><div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-4">SHIPPING ADDRESS</div>
+          <div><div className="font-display text-sm tracking-[0.2em] text-[#D4AF37] mb-4">SHIPPING ADDRESS</div>
             <div className="grid sm:grid-cols-6 gap-4">
               {field("name", "Full name", { autoComplete: "name", className: "sm:col-span-6" })}
               {field("address1", "Street address", { autoComplete: "address-line1", className: "sm:col-span-6" })}
@@ -571,12 +486,12 @@ export function Checkout() {
             <p className="text-xs text-white/45 mt-3">We currently ship within the United States.</p>
           </div>
         </div>
-        <aside className="lg:sticky lg:top-28 self-start rounded-2xl bg-[#0B0812] ring-1 ring-white/10 p-6">
-          <div className="font-display text-sm tracking-[0.2em] text-[#E3B651] mb-4">ORDER SUMMARY</div>
+        <aside className="lg:sticky lg:top-28 self-start rounded-2xl bg-[#2B1055] ring-1 ring-white/10 p-6">
+          <div className="font-display text-sm tracking-[0.2em] text-[#D4AF37] mb-4">ORDER SUMMARY</div>
           <div className="space-y-4 max-h-72 overflow-y-auto pr-1">
             {cart.lines.map((l) => (
               <div key={l.key} className="flex gap-3 text-sm">
-                <div className="relative w-14 h-16 rounded-md product-img shrink-0"><img src={img(l.image, 160)} alt="" className="w-full h-full object-contain p-0.5" /><span className="absolute -top-2 -right-2 bg-[#5B1FA6] text-[10px] rounded-full w-5 h-5 grid place-items-center">{l.qty}</span></div>
+                <div className="relative w-14 h-16 rounded-md product-img shrink-0"><img src={img(l.image, 160)} alt="" className="w-full h-full object-contain p-0.5" /><span className="absolute -top-2 -right-2 bg-[#2B1055] text-[10px] rounded-full w-5 h-5 grid place-items-center">{l.qty}</span></div>
                 <div className="flex-1 min-w-0"><div className="line-clamp-1">{l.title}</div><div className="text-xs text-white/50">{l.variantTitle}</div></div>
                 <div>{money(l.price * l.qty)}</div>
               </div>
@@ -586,11 +501,11 @@ export function Checkout() {
           <div className="space-y-2 text-sm">
             <div className="flex justify-between"><span className="text-white/60">Subtotal</span><span>{quote ? money(quote.subtotal) : "…"}</span></div>
             <div className="flex justify-between"><span className="text-white/60">Shipping</span><span>{quote ? (quote.shipping ? money(quote.shipping) : "Free") : "…"}</span></div>
-            <div className="flex justify-between text-base font-semibold pt-2"><span>Total</span><span className="text-[#E3B651]" data-testid="text-total">{quote ? money(quote.total) : "…"}</span></div>
+            <div className="flex justify-between text-base font-semibold pt-2"><span>Total</span><span className="text-[#D4AF37]" data-testid="text-total">{quote ? money(quote.total) : "…"}</span></div>
           </div>
           <label className="flex items-start gap-3 mt-6 text-[12.5px] text-white/65 leading-snug cursor-pointer" data-testid="label-agree">
-            <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); if (e.target.checked) setErr((x) => { const { agree: _, ...rest } = x; return rest; }); }} className="mt-0.5 w-[18px] h-[18px] shrink-0 accent-[#E3B651]" data-testid="checkbox-agree" />
-            <span>I agree to the <Link href="/terms" className="underline text-white/85 hover:text-[#F4D47C]">Terms of Use</Link> and <Link href="/returns" className="underline text-white/85 hover:text-[#F4D47C]">Return Policy</Link>, including that sizes 4X and up are final sale.</span>
+            <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); if (e.target.checked) setErr((x) => { const { agree: _, ...rest } = x; return rest; }); }} className="mt-0.5 w-[18px] h-[18px] shrink-0 accent-[#D4AF37]" data-testid="checkbox-agree" />
+            <span>I agree to the <Link href="/terms" className="underline text-white/85 hover:text-[#F0D278]">Terms of Use</Link> and <Link href="/returns" className="underline text-white/85 hover:text-[#F0D278]">Return Policy</Link>, including that sizes 4X and up are final sale.</span>
           </label>
           {cart.lines.some((l) => isOffDuty(l.productId)) && <p className="mt-2.5 pl-[30px] text-[12.5px] text-white/65 leading-snug" data-testid="text-offduty-terms">Off-Duty items: {returnsShort(cfg?.offDuty?.returns)}. Delivery times are on each product page. Packages may arrive separately.</p>}
           {err.agree && <span className="text-xs text-red-400 mt-1.5 block" data-testid="text-agree-error">{err.agree}</span>}
@@ -631,29 +546,29 @@ export function OrderStatus() {
   return (
     <div className={`${wrap} pt-12 max-w-3xl`}>
       <div className="text-center">
-        <CircleCheck className="mx-auto text-[#E3B651]" size={48} strokeWidth={1.4} />
+        <CircleCheck className="mx-auto text-[#D4AF37]" size={48} strokeWidth={1.4} />
         <h1 className="font-display text-2xl gold-text mt-4" data-testid="text-order-heading">{data.status === "pending_payment" ? "Awaiting payment" : `Thank you, ${data.name.split(" ")[0]}`}</h1>
         <p className="text-white/60 mt-2 text-sm">Order <b className="text-white" data-testid="text-order-number">{data.number}</b> · shipping to {data.city}, {data.state}</p>
-        {data.mode === "test" && <p className="text-xs text-[#A779F0] mt-2">Preview order, no card was charged.</p>}
+        {data.mode === "test" && <p className="text-xs text-[#F0D278] mt-2">Preview order, no card was charged.</p>}
       </div>
       {data.status !== "pending_payment" && data.status !== "cancelled" && (
         <div className="grid grid-cols-4 gap-2 mt-10">
           {STEPS.map(([s, l], i) => (
             <div key={s} className="text-center">
               <div className={`h-1.5 rounded-full ${i <= idx ? "gold-bg" : "bg-white/10"}`} />
-              <div className={`text-xs mt-2 ${i <= idx ? "text-[#E3B651] font-semibold" : "text-white/40"}`}>{l}</div>
+              <div className={`text-xs mt-2 ${i <= idx ? "text-[#D4AF37] font-semibold" : "text-white/40"}`}>{l}</div>
             </div>
           ))}
         </div>
       )}
       {data.shipments && data.status !== "pending_payment" && data.status !== "cancelled" ? data.shipments.map((s: any, i: number) => (
         <div key={i} className="mt-4 first-of-type:mt-8 rounded-xl bg-white/5 ring-1 ring-white/10 p-4 text-sm" data-testid={`shipment-${i}`}>
-          <div className="flex justify-between gap-3"><b>{data.shipments.length > 1 ? `Package ${i + 1} of ${data.shipments.length}` : "Your package"}</b><span className="text-[#E3B651]">{STEPS.find(([x]) => x === s.status)?.[1]}</span></div>
+          <div className="flex justify-between gap-3"><b>{data.shipments.length > 1 ? `Package ${i + 1} of ${data.shipments.length}` : "Your package"}</b><span className="text-[#D4AF37]">{STEPS.find(([x]) => x === s.status)?.[1]}</span></div>
           <p className="text-white/65 mt-1.5">{s.items.map((l: any) => `${l.qty} × ${l.title}`).join(", ")}</p>
           {s.tracking && <p className="mt-1.5"><span className="text-white/60">Tracking ({s.carrier}):</span> <b className="break-all">{s.tracking}</b></p>}
         </div>
       )) : data.tracking && <div className="mt-8 rounded-xl bg-white/5 ring-1 ring-white/10 p-4 text-sm"><span className="text-white/60">Tracking ({data.carrier}):</span> <b data-testid="text-tracking">{data.tracking}</b></div>}
-      <div className="mt-8 rounded-2xl bg-[#0B0812] ring-1 ring-white/10 p-6">
+      <div className="mt-8 rounded-2xl bg-[#2B1055] ring-1 ring-white/10 p-6">
         {data.items.map((l: any, i: number) => (
           <div key={i} className="flex gap-3 text-sm py-2.5">
             <div className="w-12 h-14 rounded-md product-img shrink-0"><img src={img(l.image, 140)} alt="" className="w-full h-full object-contain" /></div>
@@ -662,7 +577,7 @@ export function OrderStatus() {
           </div>
         ))}
         <div className="gold-line my-4" />
-        <div className="flex justify-between font-semibold"><span>Total</span><span className="text-[#E3B651]">{money(data.total)}</span></div>
+        <div className="flex justify-between font-semibold"><span>Total</span><span className="text-[#D4AF37]">{money(data.total)}</span></div>
       </div>
       <ReviewOrder data={data} email={email} />
       <p className="text-sm text-white/55 text-center mt-6">{data.shipments ? <>We'll email tracking for each package as it ships.{Array.from(new Set<string>(data.items.map((l: any) => l.delivery ? `${data.items.filter((x: any) => x.delivery === l.delivery).map((x: any) => x.title).join(", ")}: ${l.delivery[0].toLowerCase() + l.delivery.slice(1)}.` : "Scrubs usually ship within 3–7 business days."))).map((t) => <span key={t} className="block mt-1">{t}</span>)}</> : "We'll email you tracking as soon as your order ships, usually within 3–7 business days."}</p>
@@ -680,8 +595,8 @@ export function Track() {
       <h1 className="font-display text-2xl gold-text text-center">Track your order</h1>
       <p className="text-sm text-white/55 text-center mt-2">Enter the order number from your confirmation email.</p>
       <form onSubmit={(ev) => { ev.preventDefault(); if (n && e) navigate(orderHref(n.trim().toUpperCase(), e.trim())); }} className="mt-8 space-y-4">
-        <input value={n} onChange={(ev) => setN(ev.target.value)} placeholder="Order number (e.g. VX4K2P9A31)" className="w-full h-12 rounded-xl bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none focus:ring-[#E3B651]" data-testid="input-track-number" />
-        <input value={e} onChange={(ev) => setE(ev.target.value)} type="email" placeholder="Email used at checkout" className="w-full h-12 rounded-xl bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none focus:ring-[#E3B651]" data-testid="input-track-email" />
+        <input value={n} onChange={(ev) => setN(ev.target.value)} placeholder="Order number (e.g. VX4K2P9A31)" className="w-full h-12 rounded-xl bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none focus:ring-[#D4AF37]" data-testid="input-track-number" />
+        <input value={e} onChange={(ev) => setE(ev.target.value)} type="email" placeholder="Email used at checkout" className="w-full h-12 rounded-xl bg-white/5 ring-1 ring-white/10 px-4 text-sm outline-none focus:ring-[#D4AF37]" data-testid="input-track-email" />
         <button className={`${goldBtn} w-full`} data-testid="button-track">Find my order</button>
       </form>
     </div>

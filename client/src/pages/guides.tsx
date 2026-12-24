@@ -28,8 +28,8 @@ export function Guides() {
       <div className="mt-8 divide-y divide-white/10 border-y border-white/10">
         {GUIDES.map((g) => (
           <Link key={g.slug} href={`/guides/${g.slug}`} className="group flex items-center justify-between gap-6 py-6" data-testid={`link-guide-${g.slug}`}>
-            <div><h2 className="text-lg font-semibold text-white group-hover:text-[#F4D47C] transition-colors">{g.h1}</h2><p className="text-sm text-white/60 leading-relaxed mt-1.5">{g.description}</p></div>
-            <ArrowRight size={18} className="shrink-0 text-[#E3B651]" />
+            <div><h2 className="text-lg font-semibold text-white group-hover:text-[#F0D278] transition-colors">{g.h1}</h2><p className="text-sm text-white/60 leading-relaxed mt-1.5">{g.description}</p></div>
+            <ArrowRight size={18} className="shrink-0 text-[#D4AF37]" />
           </Link>
         ))}
       </div>
@@ -52,7 +52,7 @@ export function GuidePage({ slug }: { slug: string }) {
           <section key={i}>
             {b.h && <h2 className="font-display text-lg gold-text">{b.h}</h2>}
             {b.p?.map((t) => <p key={t} className="text-[15px] text-white/70 leading-relaxed mt-3">{t}</p>)}
-            {b.list && <ul className="mt-3 space-y-2.5 list-disc pl-5 marker:text-[#E3B651]">{b.list.map((t) => <li key={t} className="text-[15px] text-white/70 leading-relaxed">{t}</li>)}</ul>}
+            {b.list && <ul className="mt-3 space-y-2.5 list-disc pl-5 marker:text-[#D4AF37]">{b.list.map((t) => <li key={t} className="text-[15px] text-white/70 leading-relaxed">{t}</li>)}</ul>}
             {b.table && (
               <div className="mt-4">
                 <div className="overflow-x-auto rounded-xl ring-1 ring-white/10" tabIndex={0} role="region" aria-label={b.h}>
@@ -67,7 +67,7 @@ export function GuidePage({ slug }: { slug: string }) {
         <Faq items={g.faq} />
         <section>
           <h2 className="font-display text-lg gold-text">Shop these styles</h2>
-          <div className="flex flex-wrap gap-2.5 mt-4">{g.collections.map((s) => collectionBySlug(s)!).map((c) => <Link key={c.slug} href={`/collections/${c.slug}`} className="h-11 px-5 rounded-full ring-1 ring-white/20 inline-flex items-center text-sm hover:ring-[#E3B651] hover:text-[#E3B651] transition">{c.h1}</Link>)}</div>
+          <div className="flex flex-wrap gap-2.5 mt-4">{g.collections.map((s) => collectionBySlug(s)!).map((c) => <Link key={c.slug} href={`/collections/${c.slug}`} className="h-11 px-5 rounded-full ring-1 ring-white/20 inline-flex items-center text-sm hover:ring-[#D4AF37] hover:text-[#D4AF37] transition">{c.h1}</Link>)}</div>
         </section>
       </div>
     </article>

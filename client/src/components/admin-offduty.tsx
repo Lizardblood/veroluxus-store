@@ -4,8 +4,8 @@ import { useToast } from "@/hooks/use-toast";
 import { money, img } from "@/lib/store";
 
 type Fetch = (key: string, method: string, url: string, body?: any) => Promise<any>;
-const btn = "h-10 px-5 rounded-full ring-1 ring-white/20 hover:ring-[#E3B651] disabled:opacity-40";
-const input = "h-10 min-w-0 rounded-xl bg-[#15111C] ring-1 ring-white/15 px-3.5 text-sm outline-none focus:ring-[#E3B651]";
+const btn = "h-10 px-5 rounded-full ring-1 ring-white/20 hover:ring-[#D4AF37] disabled:opacity-40";
+const input = "h-10 min-w-0 rounded-xl bg-[#2B1055] ring-1 ring-white/15 px-3.5 text-sm outline-none focus:ring-[#D4AF37]";
 const STATE: Record<string, string> = { draft: "Hidden", live: "On sale", paused: "Paused" };
 
 /** Off-Duty: what's left before each item can go on sale. Ember fills in the details; the owner sets names, prices and policies, and publishes. */
@@ -25,18 +25,18 @@ export function OffDutyCard({ adminKey, adminFetch }: { adminKey: string; adminF
   const ship = `${money(d.shipping.shippingFee)}, free over ${money(d.shipping.freeShipOver)}`;
   return (
     <div className="rounded-2xl ring-1 ring-white/10 p-5 mt-4 text-sm" data-testid="card-offduty">
-      <h2 className="font-display text-sm tracking-[0.15em] text-[#E3B651]">OFF-DUTY</h2>
+      <h2 className="font-display text-sm tracking-[0.15em] text-[#D4AF37]">OFF-DUTY</h2>
       <p className="text-white/60 mt-2">Items stay hidden from customers until you publish them. Ember adds the colors, sizes, photos and costs.</p>
       <div className="mt-4 grid md:grid-cols-2 gap-5">
         <div>
           <div className="font-semibold">Shipping</div>
           <p className="text-white/60 mt-1">Same as the rest of the store: {ship}. Changing the store's rates clears this approval.</p>
-          <label className="flex items-center gap-2.5 mt-3"><input type="checkbox" className="w-[18px] h-[18px] accent-[#E3B651]" checked={d.shipping.approved} disabled={post.isPending} onChange={(e) => post.mutate({ action: "shipping", value: e.target.checked })} data-testid="checkbox-offduty-shipping" />Use these rates for Off-Duty</label>
+          <label className="flex items-center gap-2.5 mt-3"><input type="checkbox" className="w-[18px] h-[18px] accent-[#D4AF37]" checked={d.shipping.approved} disabled={post.isPending} onChange={(e) => post.mutate({ action: "shipping", value: e.target.checked })} data-testid="checkbox-offduty-shipping" />Use these rates for Off-Duty</label>
         </div>
         <fieldset disabled={post.isPending}>
           <legend className="font-semibold">Size exchanges</legend>
           {[["defects", "None. Defects, misprints and wrong items replaced free"], ["exchange", "One size exchange within 14 days. You pay for the second garment"]].map(([v, l]) => (
-            <label key={v} className="flex items-start gap-2.5 mt-2"><input type="radio" name="od-returns" className="mt-0.5 w-[18px] h-[18px] shrink-0 accent-[#E3B651]" checked={d.returns === v} onChange={() => post.mutate({ action: "returns", value: v })} data-testid={`radio-returns-${v}`} />{l}</label>
+            <label key={v} className="flex items-start gap-2.5 mt-2"><input type="radio" name="od-returns" className="mt-0.5 w-[18px] h-[18px] shrink-0 accent-[#D4AF37]" checked={d.returns === v} onChange={() => post.mutate({ action: "returns", value: v })} data-testid={`radio-returns-${v}`} />{l}</label>
           ))}
         </fieldset>
       </div>

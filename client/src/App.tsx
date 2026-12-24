@@ -7,7 +7,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import { CartProvider } from "@/lib/store";
 import { Header, Footer } from "@/components/brand";
-import { Home, Shop, Product, CartDrawer, Checkout, OrderStatus, Track, Policies } from "@/pages/shop";
+import { Shop, Product, CartDrawer, Checkout, OrderStatus, Track, Policies } from "@/pages/shop";
+import { Home } from "@/film/film-home";
 import { Contact } from "@/pages/contact";
 import { Guides, GuidePage } from "@/pages/guides";
 import { SupportChat } from "@/components/support-chat";
@@ -68,7 +69,7 @@ export default function App({ client, ssr }: { client: QueryClient; ssr?: { path
       <TooltipProvider>
         <CartProvider>
           <Router {...(ssr ? { ssrPath: ssr.path, ssrSearch: ssr.search } : {})}>
-            <div className="min-h-screen bg-[#07050B] text-white flex flex-col">
+            <div className="min-h-screen bg-[#1E0A3E] text-[#F5F0E6] flex flex-col">
               <Header />
               <main className="flex-1"><AppRouter /></main>
               <Footer />

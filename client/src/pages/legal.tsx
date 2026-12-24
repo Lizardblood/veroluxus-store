@@ -22,10 +22,10 @@ function Doc({ path, title, intro, children, testid, date = POLICY_DATE }: { dat
       <div className="legal mt-8 space-y-8 text-sm text-white/70 leading-relaxed">{children}</div>
       <div className="gold-line mt-12" />
       <div className="flex flex-wrap gap-x-6 gap-y-2 mt-6 text-sm">
-        <Link href="/returns" className="text-white/60 hover:text-[#F4D47C]">Return & Refund Policy</Link>
-        <Link href="/terms" className="text-white/60 hover:text-[#F4D47C]">Terms of Use</Link>
-        <Link href="/privacy" className="text-white/60 hover:text-[#F4D47C]">Privacy Policy</Link>
-        <Link href="/policies" className="text-white/60 hover:text-[#F4D47C]">Shipping & sizing</Link>
+        <Link href="/returns" className="text-white/60 hover:text-[#F0D278]">Return & Refund Policy</Link>
+        <Link href="/terms" className="text-white/60 hover:text-[#F0D278]">Terms of Use</Link>
+        <Link href="/privacy" className="text-white/60 hover:text-[#F0D278]">Privacy Policy</Link>
+        <Link href="/policies" className="text-white/60 hover:text-[#F0D278]">Shipping & sizing</Link>
       </div>
     </div>
   );
@@ -33,17 +33,17 @@ function Doc({ path, title, intro, children, testid, date = POLICY_DATE }: { dat
 const S = ({ h, children }: { h: string; children: React.ReactNode }) => (
   <section><h2 className="font-semibold text-white text-[15px] mb-2">{h}</h2><div className="space-y-3">{children}</div></section>
 );
-const UL = ({ items }: { items: React.ReactNode[] }) => <ul className="list-disc pl-5 space-y-1.5 marker:text-[#E3B651]">{items.map((x, i) => <li key={i}>{x}</li>)}</ul>;
+const UL = ({ items }: { items: React.ReactNode[] }) => <ul className="list-disc pl-5 space-y-1.5 marker:text-[#D4AF37]">{items.map((x, i) => <li key={i}>{x}</li>)}</ul>;
 const Contact = () => <>tap <b className="text-white/85">Need help?</b> on any page to chat with us, use our <Link href="/contact" className="underline hover:text-white">contact form</Link>, email <a href={`mailto:${CARE_EMAIL}`} className="underline hover:text-white break-all">{CARE_EMAIL}</a>, or reply to any order email from Veroluxus</>;
 
 export function Returns() {
   const { data: cfg } = useQuery<Config>({ queryKey: ["/api/config"] });
   return (
     <Doc path="/returns" testid="page-returns" title="Return & Refund Policy" intro="We want you to love how your scrubs fit and feel. If something isn't right, you can return eligible items within 14 days of delivery.">
-      <div className="rounded-2xl ring-1 ring-[#E3B651]/30 bg-[#E3B651]/[0.05] p-5 grid sm:grid-cols-3 gap-4 text-[13px]">
-        <div><div className="text-[#F4D47C] font-semibold">14 days</div>from the delivery date to request a return</div>
-        <div><div className="text-[#F4D47C] font-semibold">Unworn & unwashed</div>with original tags and packaging</div>
-        <div><div className="text-[#F4D47C] font-semibold">Refund in 5 business days</div>after we receive and inspect your return</div>
+      <div className="rounded-2xl ring-1 ring-[#D4AF37]/30 bg-[#D4AF37]/[0.05] p-5 grid sm:grid-cols-3 gap-4 text-[13px]">
+        <div><div className="text-[#F0D278] font-semibold">14 days</div>from the delivery date to request a return</div>
+        <div><div className="text-[#F0D278] font-semibold">Unworn & unwashed</div>with original tags and packaging</div>
+        <div><div className="text-[#F0D278] font-semibold">Refund in 5 business days</div>after we receive and inspect your return</div>
       </div>
       <S h="1. How to start a return or exchange">
         <p>Within 14 days of the delivery date shown in your tracking, {<Contact />}. Include your order number (it starts with VX), the item(s) and the reason. We'll reply within 1 business day with a Return Authorization and the return address.</p>
@@ -200,7 +200,7 @@ function OptOut() {
   return (
     <div className="rounded-xl ring-1 ring-white/10 bg-white/[.03] p-4 flex flex-wrap items-center justify-between gap-3" data-testid="privacy-choices">
       <span className="text-white/80">{out ? (gpc ? "Opted out: your browser sends Global Privacy Control." : "You're opted out of targeted advertising in this browser.") : "Targeted advertising is on in this browser."}</span>
-      {!gpc && <button onClick={() => { setAdsOptOut(!out); setOut(!out); if (out) window.location.reload(); }} className="h-10 px-5 rounded-full ring-1 ring-[#E3B651]/60 text-[#F4D47C] text-sm hover:bg-[#E3B651]/10" data-testid="button-ads-optout">{out ? "Turn advertising back on" : "Opt out of targeted ads"}</button>}
+      {!gpc && <button onClick={() => { setAdsOptOut(!out); setOut(!out); if (out) window.location.reload(); }} className="h-10 px-5 rounded-full ring-1 ring-[#D4AF37]/60 text-[#F0D278] text-sm hover:bg-[#D4AF37]/10" data-testid="button-ads-optout">{out ? "Turn advertising back on" : "Opt out of targeted ads"}</button>}
     </div>
   );
 }

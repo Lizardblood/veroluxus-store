@@ -4,8 +4,8 @@ import { useToast } from "@/hooks/use-toast";
 
 type Fetch = (key: string, method: string, url: string, body?: any) => Promise<any>;
 const box = "rounded-2xl ring-1 ring-white/10 p-5 mt-4 text-sm";
-const head = "font-display text-sm tracking-[0.15em] text-[#E3B651]";
-const btn = "h-10 px-5 rounded-full ring-1 ring-white/20 hover:ring-[#E3B651] disabled:opacity-40";
+const head = "font-display text-sm tracking-[0.15em] text-[#D4AF37]";
+const btn = "h-10 px-5 rounded-full ring-1 ring-white/20 hover:ring-[#D4AF37] disabled:opacity-40";
 
 /** Ember: access key, signed webhook and recent events. Keys are shown once and never stored in the browser. */
 export function EmberCard({ adminKey, adminFetch }: { adminKey: string; adminFetch: Fetch }) {
@@ -27,9 +27,9 @@ export function EmberCard({ adminKey, adminFetch }: { adminKey: string; adminFet
         <h2 className={head}>EMBER</h2>
         <p className="text-white/60 mt-2">Order alerts, confirmations, shipping updates, refunds and customer messages are copied to <span className="break-all">{d.inbox}</span>. Ember can mark orders placed with RMF, add tracking and close messages. Cancelling and refunding stay with you. The store never emails RMF on its own.</p>
         {shown && (
-          <div className="mt-4 rounded-xl ring-1 ring-[#E3B651]/50 bg-[#E3B651]/[0.07] p-4" role="status">
+          <div className="mt-4 rounded-xl ring-1 ring-[#D4AF37]/50 bg-[#D4AF37]/[0.07] p-4" role="status">
             <b>{shown.label}</b><p className="text-white/70 mt-1">Save this in Ember's Secure Vault now. It won't be shown again.</p>
-            <code className="block mt-3 break-all select-all text-[#F4D47C]" data-testid="text-ember-secret">{shown.value}</code>
+            <code className="block mt-3 break-all select-all text-[#F0D278]" data-testid="text-ember-secret">{shown.value}</code>
             <div className="flex gap-2 mt-3"><button onClick={async () => { try { await navigator.clipboard.writeText(shown.value); toast({ title: "Copied" }); } catch { toast({ title: "Press and hold the key to copy it" }); } }} className={btn}>Copy</button><button onClick={() => setShown(null)} className={btn}>I've saved it</button></div>
           </div>
         )}
@@ -45,7 +45,7 @@ export function EmberCard({ adminKey, adminFetch }: { adminKey: string; adminFet
           <div>
             <h3 className="font-semibold">Live events</h3>
             <p className="text-white/60 mt-1">{d.webhook.on ? `On. ${d.counts.pending} waiting, ${d.counts.failed} failed.` : "Off until you add the address Ember gives you."}</p>
-            <input value={url ?? d.webhook.url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" aria-label="Ember webhook address" className="mt-3 w-full h-10 rounded-lg bg-white/5 ring-1 ring-white/10 px-3 text-white outline-none focus:ring-[#E3B651]" data-testid="input-ember-url" />
+            <input value={url ?? d.webhook.url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" aria-label="Ember webhook address" className="mt-3 w-full h-10 rounded-lg bg-white/5 ring-1 ring-white/10 px-3 text-white outline-none focus:ring-[#D4AF37]" data-testid="input-ember-url" />
             <div className="flex flex-wrap gap-2 mt-3">
               <button disabled={post.isPending} onClick={() => go("new_secret", d.webhook.secret ? "Replace the signing secret? Ember must be updated at the same time." : undefined)} className={btn} data-testid="button-ember-hmac">{d.webhook.secret ? "Replace secret" : "Create secret"}</button>
               <button disabled={post.isPending || url === null} onClick={() => go("webhook")} className={btn} data-testid="button-ember-save">Save address</button>

@@ -12,7 +12,7 @@ import { offDutyLive, offDutySold, offDutyReturns } from "./offduty";
 import { OFF_DUTY, returnsText } from "@shared/offduty";
 
 const HOST = new URL(SITE_ORIGIN).host;
-const live = () => !!process.env.RENDER && process.env.NODE_ENV === "production";
+const live = () => process.env.STAGING !== "1" && !!process.env.RENDER && process.env.NODE_ENV === "production";
 const sha = (v: unknown) => crypto.createHash("sha1").update(typeof v === "string" ? v : JSON.stringify(v)).digest("hex").slice(0, 12);
 const x = (s: string) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
 const load = <T,>(k: string, d: T): T => { try { return JSON.parse(getSetting(k, "")) as T; } catch { return d; } };

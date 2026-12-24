@@ -43,9 +43,10 @@ export function SupportChat() {
   useEffect(() => {
     let seen = 0; try { seen = Number(localStorage.getItem(HINT_KEY) || 0); } catch {}
     if (Date.now() - seen < 7 * 864e5) return;
+    if (loc === "/") return; // the homepage hero already offers this
     const show = setTimeout(() => setHint(true), 4500);
     return () => clearTimeout(show);
-  }, []);
+  }, [loc === "/"]);
   useEffect(() => {
     if (!hint) return;
     const hide = setTimeout(() => dismissHint(), 14000);
@@ -92,11 +93,11 @@ export function SupportChat() {
 
   return (
     <>
-      {!open && hint && !loc.startsWith("/checkout") && (
-        <div className={`fixed right-4 md:right-6 ${loc.startsWith("/product/") ? "bottom-[156px] md:bottom-[88px]" : "bottom-[76px] md:bottom-[88px]"} z-40 w-[min(272px,calc(100vw-32px))] rounded-2xl bg-[#120C1C]/95 backdrop-blur ring-1 ring-[#E3B651]/35 shadow-[0_16px_40px_-12px_rgba(0,0,0,.7)] p-3.5 pr-9 chat-hint`} role="status" data-testid="chat-hint">
+      {!open && hint && loc !== "/" && !loc.startsWith("/checkout") && (
+        <div className={`fixed right-4 md:right-6 ${loc.startsWith("/product/") ? "bottom-[156px] md:bottom-[88px]" : "bottom-[76px] md:bottom-[88px]"} z-40 w-[min(272px,calc(100vw-32px))] rounded-2xl bg-[#2B1055]/95 backdrop-blur ring-1 ring-[#D4AF37]/35 shadow-[0_16px_40px_-12px_rgba(0,0,0,.7)] p-3.5 pr-9 chat-hint`} role="status" data-testid="chat-hint">
           <button onClick={dismissHint} className="absolute top-2 right-2 w-7 h-7 rounded-full grid place-items-center text-white/45 hover:text-white hover:bg-white/5" aria-label="Dismiss" data-testid="button-chat-hint-close"><X size={14} /></button>
           <button onClick={() => openChat(FIND)} className="text-left block" data-testid="button-chat-hint">
-            <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[#F4D47C]"><Sparkles size={14} />Skip the searching</div>
+            <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[#F0D278]"><Sparkles size={14} />Skip the searching</div>
             <div className="text-[12.5px] text-white/70 leading-snug mt-1">Tell me what you need, like “navy stretch joggers, size M”, and I'll find your best matches.</div>
           </button>
         </div>
@@ -110,8 +111,8 @@ export function SupportChat() {
         </button>
       )}
       {open && (
-        <div className="fixed z-[60] inset-0 sm:inset-auto sm:right-6 sm:bottom-6 sm:w-[390px] sm:h-[min(640px,calc(100vh-48px))] flex flex-col bg-[#0B0812] sm:rounded-2xl ring-1 ring-white/10 shadow-2xl overflow-hidden" role="dialog" aria-label="Customer care chat" data-testid="panel-chat">
-          <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/10 bg-gradient-to-b from-[#16101F] to-[#0B0812]">
+        <div className="fixed z-[60] inset-0 sm:inset-auto sm:right-6 sm:bottom-6 sm:w-[390px] sm:h-[min(640px,calc(100vh-48px))] flex flex-col bg-[#2B1055] sm:rounded-2xl ring-1 ring-white/10 shadow-2xl overflow-hidden" role="dialog" aria-label="Customer care chat" data-testid="panel-chat">
+          <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/10 bg-gradient-to-b from-[#2B1055] to-[#2B1055]">
             <div className="w-10 h-10 rounded-full gold-bg grid place-items-center font-display text-base font-bold">V</div>
             <div className="flex-1 min-w-0">
               <div className="font-display text-[15px] gold-text">Veroluxus Care</div>
@@ -127,16 +128,16 @@ export function SupportChat() {
                 {m.products && m.products.length > 0 && (
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     {m.products.slice(0, 4).map((p) => (
-                      <Link key={p.id} href={productPath(p)} onClick={() => window.matchMedia("(max-width: 639px)").matches && setOpen(false)} className="rounded-xl overflow-hidden ring-1 ring-white/10 hover:ring-[#E3B651] transition bg-white/[0.03]">
+                      <Link key={p.id} href={productPath(p)} onClick={() => window.matchMedia("(max-width: 639px)").matches && setOpen(false)} className="rounded-xl overflow-hidden ring-1 ring-white/10 hover:ring-[#D4AF37] transition bg-white/[0.03]">
                         <div className="aspect-[4/5] product-img"><img src={img(p.image, 300)} alt="" className="w-full h-full object-contain p-1.5" /></div>
-                        <div className="p-2"><div className="text-[11.5px] leading-snug line-clamp-2 text-white/85">{p.title}</div><div className="text-[12px] font-semibold text-[#E3B651] mt-1">{money(p.price)}</div></div>
+                        <div className="p-2"><div className="text-[11.5px] leading-snug line-clamp-2 text-white/85">{p.title}</div><div className="text-[12px] font-semibold text-[#D4AF37] mt-1">{money(p.price)}</div></div>
                       </Link>
                     ))}
                   </div>
                 )}
                 {m.order && (
-                  <div className="mt-2 rounded-xl ring-1 ring-[#E3B651]/30 bg-[#E3B651]/[0.06] p-3 text-[13px] space-y-1">
-                    <div className="flex justify-between"><b>{m.order.number}</b><span className="text-[#F4D47C] capitalize">{m.order.status}</span></div>
+                  <div className="mt-2 rounded-xl ring-1 ring-[#D4AF37]/30 bg-[#D4AF37]/[0.06] p-3 text-[13px] space-y-1">
+                    <div className="flex justify-between"><b>{m.order.number}</b><span className="text-[#F0D278] capitalize">{m.order.status}</span></div>
                     {m.order.items?.map((x: string, j: number) => <div key={j} className="text-white/70 text-[12px]">{x}</div>)}
                     {m.order.tracking && <div className="text-white/80 text-[12px] pt-1">Tracking: <b>{m.order.carrier} {m.order.tracking}</b></div>}
                   </div>
@@ -147,16 +148,16 @@ export function SupportChat() {
             ))}
             {fresh && (
               <div className="flex flex-wrap gap-2 pt-1">
-                {QUICK.map((q) => <button key={q.label} onClick={() => (q as any).prefill ? openChat((q as any).prefill) : send(q.msg)} className={`inline-flex items-center gap-1.5 text-[12.5px] px-3 py-2 rounded-full ring-1 transition ${(q as any).prefill ? "ring-[#E3B651]/60 text-[#F4D47C] bg-[#E3B651]/[0.08]" : "ring-white/15 hover:ring-[#E3B651] hover:text-[#F4D47C]"}`} data-testid={`button-chat-quick-${q.label}`}><q.icon size={14} />{q.label}</button>)}
+                {QUICK.map((q) => <button key={q.label} onClick={() => (q as any).prefill ? openChat((q as any).prefill) : send(q.msg)} className={`inline-flex items-center gap-1.5 text-[12.5px] px-3 py-2 rounded-full ring-1 transition ${(q as any).prefill ? "ring-[#D4AF37]/60 text-[#F0D278] bg-[#D4AF37]/[0.08]" : "ring-white/15 hover:ring-[#D4AF37] hover:text-[#F0D278]"}`} data-testid={`button-chat-quick-${q.label}`}><q.icon size={14} />{q.label}</button>)}
               </div>
             )}
             {busy && <div className="flex items-center gap-2 text-white/50 text-[13px]"><Loader2 size={14} className="animate-spin" />Typing…</div>}
             <div ref={end} />
           </div>
 
-          <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="p-3 border-t border-white/10 flex items-end gap-2 bg-[#0B0812]" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
+          <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="p-3 border-t border-white/10 flex items-end gap-2 bg-[#2B1055]" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
             <textarea ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
-              rows={1} maxLength={1500} placeholder="Describe what you need, or ask anything…" className="flex-1 resize-none max-h-28 bg-white/[0.06] rounded-xl px-3.5 py-2.5 text-[16px] sm:text-[14px] outline-none ring-1 ring-transparent focus:ring-[#E3B651]/60 placeholder:text-white/35" data-testid="input-chat" />
+              rows={1} maxLength={1500} placeholder="Describe what you need, or ask anything…" className="flex-1 resize-none max-h-28 bg-white/[0.06] rounded-xl px-3.5 py-2.5 text-[16px] sm:text-[14px] outline-none ring-1 ring-transparent focus:ring-[#D4AF37]/60 placeholder:text-white/35" data-testid="input-chat" />
             <button type="submit" disabled={!input.trim() || busy} className="h-11 w-11 shrink-0 rounded-xl gold-bg grid place-items-center disabled:opacity-40" aria-label="Send" data-testid="button-chat-send"><Send size={17} /></button>
           </form>
         </div>
@@ -165,7 +166,7 @@ export function SupportChat() {
   );
 }
 
-const field = "w-full bg-white/[0.06] rounded-lg px-3 py-2.5 text-[16px] sm:text-[13.5px] outline-none ring-1 ring-white/10 focus:ring-[#E3B651]/60 placeholder:text-white/35";
+const field = "w-full bg-white/[0.06] rounded-lg px-3 py-2.5 text-[16px] sm:text-[13.5px] outline-none ring-1 ring-white/10 focus:ring-[#D4AF37]/60 placeholder:text-white/35";
 function OrderForm({ onSubmit, busy }: { onSubmit: (n: string, e: string) => void; busy: boolean }) {
   const [n, setN] = useState(""); const [e, setE] = useState("");
   return (

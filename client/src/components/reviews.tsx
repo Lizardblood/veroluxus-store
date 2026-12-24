@@ -4,7 +4,7 @@ import { Star } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
 export type Review = { id: string; at: string; product: string; productId: number; name: string; rating: number; text: string };
-const Stars = ({ n, size = 15 }: { n: number; size?: number }) => <span className="inline-flex gap-0.5" role="img" aria-label={`${n} out of 5 stars`}>{[1, 2, 3, 4, 5].map((i) => <Star key={i} size={size} className={i <= Math.round(n) ? "fill-[#E3B651] text-[#E3B651]" : "text-white/25"} />)}</span>;
+const Stars = ({ n, size = 15 }: { n: number; size?: number }) => <span className="inline-flex gap-0.5" role="img" aria-label={`${n} out of 5 stars`}>{[1, 2, 3, 4, 5].map((i) => <Star key={i} size={size} className={i <= Math.round(n) ? "fill-[#D4AF37] text-[#D4AF37]" : "text-white/25"} />)}</span>;
 
 /** Real reviews from delivered orders. Renders nothing until one is published. */
 export function Reviews({ list, title = "Customer reviews", showProduct }: { list?: Review[]; title?: string; showProduct?: boolean }) {
@@ -29,10 +29,10 @@ function ReviewItem({ number, email, l, done }: { number: string; email: string;
   return (
     <div className="py-4">
       <div className="text-sm">{l.title}</div>
-      {done || m.isSuccess ? <p className="text-sm text-[#F4D47C] mt-2" role="status">Thank you for your review.</p> : (
+      {done || m.isSuccess ? <p className="text-sm text-[#F0D278] mt-2" role="status">Thank you for your review.</p> : (
         <form onSubmit={(e) => { e.preventDefault(); m.mutate(); }} className="mt-2">
-          <div className="flex" role="radiogroup" aria-label="Rating">{[1, 2, 3, 4, 5].map((i) => <button type="button" key={i} role="radio" aria-checked={rating === i} aria-label={`${i} stars`} onClick={() => setRating(i)} className="h-11 w-10 grid place-items-center" data-testid={`star-${l.productId}-${i}`}><Star size={22} className={i <= rating ? "fill-[#E3B651] text-[#E3B651]" : "text-white/40"} /></button>)}</div>
-          {rating > 0 && <><textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={1500} aria-label="Your review" placeholder="How do the fit and fabric feel? (optional)" className="mt-2 w-full rounded-xl bg-white/5 ring-1 ring-white/10 p-3 text-sm outline-none focus:ring-[#E3B651]" />
+          <div className="flex" role="radiogroup" aria-label="Rating">{[1, 2, 3, 4, 5].map((i) => <button type="button" key={i} role="radio" aria-checked={rating === i} aria-label={`${i} stars`} onClick={() => setRating(i)} className="h-11 w-10 grid place-items-center" data-testid={`star-${l.productId}-${i}`}><Star size={22} className={i <= rating ? "fill-[#D4AF37] text-[#D4AF37]" : "text-white/40"} /></button>)}</div>
+          {rating > 0 && <><textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={1500} aria-label="Your review" placeholder="How do the fit and fabric feel? (optional)" className="mt-2 w-full rounded-xl bg-white/5 ring-1 ring-white/10 p-3 text-sm outline-none focus:ring-[#D4AF37]" />
             <button disabled={m.isPending} className="mt-2 gold-bg rounded-full h-11 px-6 text-sm font-semibold disabled:opacity-50">Submit review</button></>}
           {m.isError && <p className="text-red-300 text-sm mt-2" role="alert">That didn't go through. Please try again.</p>}
         </form>
