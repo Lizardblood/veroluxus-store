@@ -11,13 +11,13 @@ function renderer(canvas: HTMLCanvasElement) {
   r.outputColorSpace = SRGBColorSpace; r.setClearColor(0, 0);
   return r;
 }
-/** Matches the drawing buffer to the canvas, and lowers detail if the phone can't hold its frame rate. */
+/** Matches the drawing buffer to the canvas, lowers detail if the phone can't hold its frame rate, and reports "slow" when even that isn't enough so the page can switch to its flat version. */
 function fitter(r: WebGLRenderer, cam: PerspectiveCamera) {
-  let w = 0, h = 0, cap = Math.min(devicePixelRatio || 1, 2), slow = 0, last = 0;
-  return () => {
+  let w = 0, h = 0, cap = Math.min(devicePixelRatio || 1, 2), slow = 0, last = 0, seen = 0;
+  return (moving = true): boolean | "slow" => {
     const c = r.domElement, t = performance.now(), dt = t - last; last = t;
-    if (dt > 21 && dt < 120) slow++; else if (dt <= 21) slow = Math.max(0, slow - .5);
-    if (slow > 24 && cap > 1) { cap = Math.max(1, cap - .35); slow = 0; w = 0; }
+    if (moving && ++seen > 20) { if (dt > 23 && dt < 400) slow += dt > 45 ? 2 : 1; else if (dt <= 23) slow = Math.max(0, slow - .5); } // the first frames are still compiling
+    if (slow > 24) { if (cap <= 1) return "slow"; cap = Math.max(1, cap - .5); slow = 0; w = 0; }
     if (c.clientWidth !== w || c.clientHeight !== h) { w = c.clientWidth; h = c.clientHeight; if (!w || !h) return false; r.setPixelRatio(cap); r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
     return true;
   };
@@ -59,12 +59,13 @@ export function markScene(canvas: HTMLCanvasElement) {
   inner.position.set(-80.7, 55, -6.5); g.add(inner); g.scale.setScalar(1 / 161.4); scene.add(g);
   const key = new DirectionalLight("#F0D278", 2.2); scene.add(key);
   return {
-    draw(s: MarkState, t: number) {
-      if (!fit()) return;
+    /** False means this phone is better off with the flat mark. */
+    draw(s: MarkState, t: number, moving: boolean) {
+      const f = fit(moving); if (f === "slow") return false; if (!f) return true;
       cam.position.z = 1.1 / (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect); // the mark spans the canvas width, exactly where the flat one sat
       g.rotation.set(s.tilt, s.turn + Math.sin(t * .00042) * .2, 0); g.position.y = s.lift;
       key.position.set(Math.sin(t * .0005) * 3, 1.5, 3);
-      r.render(scene, cam);
+      r.render(scene, cam); return true;
     },
     dispose() { scene.environment?.dispose(); inner.children.forEach((m) => (m as Mesh).geometry.dispose()); metal.dispose(); r.dispose(); },
   };
@@ -127,11 +128,11 @@ export function hoodieScene(canvas: HTMLCanvasElement) {
     async show(id: string) { const g = await get(id); if (shown) body.remove(shown); body.add((shown = g)); uni = g.children.map((m) => (m as Mesh).material as ShaderMaterial); r.compile(scene, cam); },
     preload: (id: string) => { void get(id).catch(() => cache.delete(id)); },
     draw(angle: number, tilt: number) {
-      if (!shown || !fit()) return;
+      if (!shown) return true; const ok = fit(); if (ok === "slow") return false; if (!ok) return true;
       cam.position.set(0, -.09, Math.max(.86 / cam.aspect, .9) / (2 * Math.tan((cam.fov * Math.PI) / 360)) + .12);
       const f = (1 - Math.cos(angle)) / 2, k = f * f * (3 - 2 * f); // 0 facing you, 1 facing away
       for (const m of uni) { m.uniforms.uMix.value = m.userData.back ? 1 - k : k; m.uniforms.uEven.value = m.userData.even * Math.sin(angle) ** 2; m.uniforms.uSolid.value = Math.abs(Math.sin(angle)) > .62 ? 1 : 0; m.uniforms.uLight.value = -.35 + Math.sin(angle) * .5; }
-      body.rotation.set(tilt, angle, 0); r.render(scene, cam);
+      body.rotation.set(tilt, angle, 0); r.render(scene, cam); return true;
     },
     dispose() { cache.forEach((p) => p.then((g) => g.children.forEach((m) => { const x = (m as Mesh).material as ShaderMaterial; x.uniforms.map.value.dispose(); x.dispose(); (m as Mesh).geometry.dispose(); })).catch(() => {})); r.dispose(); },
   };

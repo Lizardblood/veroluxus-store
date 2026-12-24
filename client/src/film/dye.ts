@@ -22,15 +22,16 @@ export async function dyer(canvas: HTMLCanvasElement, noGL = false) {
       const a = gl.getAttribLocation(pr, "a"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
       [base, mask].forEach((im, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); });
       const U = (n: string) => gl.getUniformLocation(pr, n), ux = U("x"), uy = U("y"), uf = U("f"); gl.uniform1i(U("b"), 0); gl.uniform1i(U("m"), 1);
-      return { paint(x: RGB, y: RGB = x, f = 0) { gl.viewport(0, 0, SET_W, SET_H); gl.uniform3fv(ux, x); gl.uniform3fv(uy, y); gl.uniform1f(uf, f); gl.drawArrays(gl.TRIANGLES, 0, 3); }, gl: true };
+      let was = ""; return { paint(x: RGB, y: RGB = x, f = 0) { const k = `${x}|${y}|${f.toFixed(3)}`; if (k === was) return; was = k; gl.viewport(0, 0, SET_W, SET_H); gl.uniform3fv(ux, x); gl.uniform3fv(uy, y); gl.uniform1f(uf, f); gl.drawArrays(gl.TRIANGLES, 0, 3); }, gl: true };
     }
   }
   const c = canvas.getContext("2d")!, read = (im: HTMLImageElement) => { const t = document.createElement("canvas"); t.width = SET_W; t.height = SET_H; const q = t.getContext("2d", { willReadFrequently: true })!; q.drawImage(im, 0, 0, SET_W, SET_H); return q.getImageData(0, 0, SET_W, SET_H); };
-  const B = read(base).data, M = read(mask).data, out = c.createImageData(SET_W, SET_H); let last = "";
-  return { paint(x: RGB, y: RGB = x, f = 0) {
-    const t = f > .5 ? y : x, key = t.join(); if (key === last) return; last = key;
+  const B = read(base).data, M = read(mask).data, out = c.createImageData(SET_W, SET_H); let last = "", then = 0, tail = 0;
+  const paint = (x: RGB, y: RGB = x, f = 0) => {
+    clearTimeout(tail); const t = f > .5 ? y : x, key = t.join(); if (key === last) return; if (last && performance.now() - then < 110) { tail = window.setTimeout(() => paint(x, y, f), 120); return; } last = key; then = performance.now();
     const l = t[0] * .21 + t[1] * .72 + t[2] * .07, L = t.map((v) => Uint8ClampedArray.from({ length: 256 }, (_, i) => { const s = i / 255; return 255 * (v * (.42 + .78 * s) + Math.pow(Math.max(s - .55, 0), 1.3) * (.1 + .22 * (1 - l)) * (.5 + .5 * v) + s * .045 * (1 - l)); }));
     for (let i = 0; i < B.length; i += 4) { const k = M[i] / 255, s = ((B[i] + B[i + 1] + B[i + 2]) / 3) | 0; for (let j = 0; j < 3; j++) out.data[i + j] = B[i + j] * (1 - k) + L[j][s] * k; out.data[i + 3] = B[i + 3]; }
     c.putImageData(out, 0, 0);
-  }, gl: false };
+  };
+  return { paint, gl: false };
 }

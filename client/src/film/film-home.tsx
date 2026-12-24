@@ -100,7 +100,7 @@ function Shift({ still, price }: { still: boolean; price: number }) {
     const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && !raf) raf = requestAnimationFrame(frame); }); io.observe(el);
     const move = (e: PointerEvent) => { if (e.pointerType === "mouse") aim = { x: e.clientX / innerWidth - .5, y: e.clientY / innerHeight - .5 }; };
     addEventListener("pointermove", move, { passive: true });
-    let lastT = -1;
+    let lastT = -1, odd = false;
     function frame(t: number) {
       raf = 0; if (dead || !seen) return;
       const r = el!.getBoundingClientRect(), goal = clamp(-r.top / Math.max(1, r.height - innerHeight));
@@ -130,8 +130,9 @@ function Shift({ still, price }: { still: boolean; price: number }) {
         const near = Math.round(dial) % n; if (near !== idx) { idx = near; setAt(near); }
         if (strip.current) { const pos = dial % n; strip.current.style.setProperty("--pos", pos.toFixed(3)); }
       }
-      if (vl) vl.draw({ turn: tilt.x * .5 + a * .85 - b * .85 - out * .3, tilt: tilt.y * .18, lift: 0 }, t);
-      const busy = vl || Math.abs(goal - p) > .00005 || picked.current || Math.abs(aim.x - tilt.x) > .001;
+      const moving = Math.abs(goal - p) > .00005; odd = !odd; // at rest the metal only drifts, so half the frames are plenty
+      if (vl && (moving || odd) && !vl.draw({ turn: tilt.x * .5 + a * .85 - b * .85 - out * .3, tilt: tilt.y * .18, lift: 0 }, t, moving)) { vl.dispose(); vl = null; gl3d = false; back.classList.remove("is-3d"); }
+      const busy = vl || moving || picked.current || Math.abs(aim.x - tilt.x) > .001;
       if (busy) raf = requestAnimationFrame(frame);
     }
     const wake = () => { if (!raf && seen) raf = requestAnimationFrame(frame); }; addEventListener("scroll", wake, { passive: true }); addEventListener("resize", wake); el.addEventListener("vx:wake", wake); wake();
@@ -218,7 +219,8 @@ function OffDuty({ still, items }: { still: boolean; items: Card[] }) {
       s.goal = wind(p, .06, .34) * SLEEVE + wind(p, .5, .8) * (Math.PI - SLEEVE) - .1 + s.drag;
       s.now += (s.goal - s.now) * (s.held ? .35 : .09); const live = Math.abs(s.goal - s.now) > .0006 || s.v !== 0 || s.held;
       const see = s.now - .3 * Math.sin(2 * s.now); // lingers on the views worth seeing, passes edge-on quickly
-      if (api.current) api.current.draw(-see, .03 + Math.sin(see) * .02); else card3d.style.transform = `rotateY(${(-see * 180 / Math.PI).toFixed(2)}deg)`;
+      if (api.current && !api.current.draw(-see, .03 + Math.sin(see) * .02)) { api.current.dispose(); api.current = null; gl3d = false; setFlat(true); }
+      if (!api.current) card3d.style.transform = `rotateY(${(-see * 180 / Math.PI).toFixed(2)}deg)`;
       const c = Math.cos(s.now), f = c > .72 ? "front" : c < -.35 ? "back" : "sleeve"; if (f !== was) { was = f; setFace(f as any); }
       if (!still) { sweep.style.transform = `translate3d(${(-60 + p * 120).toFixed(2)}%,0,0)`; copy.style.setProperty("--in", wind(p, 0, .06).toFixed(3)); }
       if (live) raf = requestAnimationFrame(frame);

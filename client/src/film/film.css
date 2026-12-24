@@ -83,6 +83,7 @@
   .vx-pair { grid-template-columns:1fr 1fr; } .vx-pair .vx-pockets,.vx-pair .vx-colors { width:auto; translate:none; } .vx-pulse { height:260px; } .vx-pulse>svg:last-child { height:260px; width:381px; margin-left:-190px; }
 }
 .vx-colors .vx-h2 { font-size:clamp(1.05rem,5.2vw,3.1rem); letter-spacing:.01em; }
+@media (max-width:389px) { .vx-hero a { padding-inline:1.05rem; font-size:.9375rem; } .vx-hero .flex { gap:.6rem; } }
 @media (max-width:899px) and (max-height:820px) { .vx-turn { height:51%; } .vx-hood-line { min-height:1.5rem; } .vx-colors .vx-dial-slot { margin-top:.5rem; } }
 @media (max-width:899px) and (max-height:700px) { .vx-pockets li small,.vx-colors .vx-h2,.vx-hood-line { display:none; } .vx-turn { height:46%; } .vx-h1 { font-size:2.1rem; } .vx-shade-name { font-size:1.35rem; } .vx-hero .flex,.vx-colors .flex { gap:.5rem; } .vx-hero a,.vx-colors .flex>* { padding-inline:.95rem; font-size:.875rem; } }
 @media (prefers-reduced-motion:reduce) { .vx-home * { transition:none!important; } .vx-shift { height:auto; } }
