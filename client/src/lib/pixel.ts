@@ -10,6 +10,7 @@ export const adsOptedOut = () => {
 export function setAdsOptOut(out: boolean) {
   try { out ? localStorage.setItem(OPT, "1") : localStorage.removeItem(OPT); } catch {}
   if (out && window.fbq) window.fbq("consent", "revoke");
+  if (out) document.cookie = "gtpx_state=; path=/; max-age=0"; // GroundTruth's visitor ID
 }
 
 export function initPixel(id?: string | null) {

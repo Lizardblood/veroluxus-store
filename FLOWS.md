@@ -16,6 +16,11 @@ Real page addresses. Public pages are drawn on the server (`server/pages.ts`) an
 - `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/feeds/google.xml`
 - Never expose supplier name, costs or logo pricing.
 
+## Ad pixels
+
+- Meta: `client/src/lib/pixel.ts`. GroundTruth v2: `client/src/lib/groundtruth.ts` (page views, `cart` = item price x quantity, `purchase` = order total).
+- `/privacy` opt-out button and Global Privacy Control stop both. GroundTruth never runs on `/admin`, `/staff`, `/preview` or outside veroluxus.com. Its automatic click tracking is off on purpose.
+
 ## Ember, contact, reviews, email list
 
 - `server/ember.ts`: event record and signed webhook (`order.created`, `order.paid`, `order.placed`, `order.shipped`, `order.refunded`, `customer.message`), scoped API at `/api/ember/v1`, refund check against Stripe every 5 minutes. Only additive hooks in orders, routes and support; errors never reach checkout.

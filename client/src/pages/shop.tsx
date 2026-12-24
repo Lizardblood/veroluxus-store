@@ -2,6 +2,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link, useLocation, useSearch, useParams } from "wouter";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { track, fbIds, adsOptedOut } from "@/lib/pixel";
+import { gtCart, gtPurchase } from "@/lib/groundtruth";
 import { createPortal } from "react-dom";
 import { ArrowRight, Sparkles, Minus, Plus, X, Check, Lock, Package, Truck, CircleCheck, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
@@ -351,6 +352,7 @@ export function Product({ id, preview }: { id: string; preview?: boolean }) {
     if (miss.length) { setMissing(miss); toast({ title: `Please select a ${miss.join(" and ").toLowerCase()}` }); document.getElementById(`choice-${miss[0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     const vt = prettySize(choices.length ? choices.map((c) => attrs[c.name]).join(" / ") : variant.options.filter((x) => x !== "Default Title").join(" / ") || "One size");
     track("AddToCart", { content_ids: [String(data.id)], content_type: "product", content_name: data.title, num_items: qty, value: Math.round(unitPrice * qty * 100) / 100, currency: "USD" });
+    gtCart(Math.round(unitPrice * qty * 100) / 100);
     cart.add({ key: `${variant.id}|${choices.map((c) => attrs[c.name]).join("|")}`, productId: data.id, variantId: variant.id, attrs: choices.length ? { ...attrs } : undefined, title: data.title, variantTitle: vt, image: data.image, price: Math.round(unitPrice * 100) / 100, qty });
   };
   return (
@@ -621,6 +623,7 @@ export function OrderStatus() {
       content_ids: Array.from(new Set(data.items.map((l: any) => String(l.productId)))), content_type: "product",
       num_items: data.items.reduce((s: number, l: any) => s + l.qty, 0), value: data.subtotal, currency: "USD", order_id: data.number,
     }, data.number);
+    gtPurchase(Number(data.total));
   }, [data?.number, data?.status]);
   if (isLoading) return <div className={`${wrap} py-24 text-center text-white/50`}>Loading your order…</div>;
   if (error || !data) return <div className={`${wrap} py-24 text-center`}><p className="font-display text-lg">We couldn't find that order.</p><Link href="/track" className={`${ghostBtn} mt-6`}>Try again</Link></div>;
