@@ -68,9 +68,9 @@ function Hero({ still, price }: { still: boolean; price: number }) {
     // Coarse to fine: any scroll position has a close frame almost immediately, then the gaps fill in.
     const load = async () => { const ext = await avif; if (dead) return; const n = frames(mq.matches), order = [0, 8, 4, 6, 2, 1, 3, 5, 7].map((k) => Math.round((k / 8) * (n - 1))); for (let i = 0; i < n; i++) if (!order.includes(i)) order.push(i); reel.current.at.forEach((b) => b.close()); const r: Reel = (reel.current = { wide: mq.matches, raw: [], at: new Map(), busy: new Set() }); last.current = ""; let k = 0; setEnds(true);
       const next = async () => { while (!dead && reel.current === r && k < order.length) { const i = order[k++]; try { const x = await fetch(plate(r.wide, i, false, ext)); if (x.ok) { r.raw[i] = await x.blob(); wakeUp(root); } } catch {} } }; for (let n = 0; n < 4; n++) next(); };
-    let begun = false; const begin = () => { if (!begun) { begun = true; load(); } }, idle = () => setTimeout(begin, 1400);
-    if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true }); addEventListener("scroll", begin, { once: true, passive: true }); addEventListener("touchstart", begin, { once: true, passive: true }); mq.addEventListener("change", load);
-    return () => { dead = true; reel.current.at.forEach((b) => b.close()); reel.current.at.clear(); removeEventListener("load", idle); removeEventListener("scroll", begin); removeEventListener("touchstart", begin); mq.removeEventListener("change", load); };
+    let begun = false; const begin = () => { if (!begun) { begun = true; load(); } }, idle = () => setTimeout(begin, 3500);
+    if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true }); addEventListener("scroll", begin, { once: true, passive: true }); addEventListener("touchstart", begin, { once: true, passive: true }); addEventListener("pointermove", begin, { once: true, passive: true }); mq.addEventListener("change", load);
+    return () => { dead = true; reel.current.at.forEach((b) => b.close()); reel.current.at.clear(); removeEventListener("load", idle); removeEventListener("scroll", begin); removeEventListener("touchstart", begin); removeEventListener("pointermove", begin); mq.removeEventListener("change", load); };
   }, [still]);
   /** Draws the scene at a scroll position. In motion neighbouring frames melt together; at rest it always lands on one whole frame, because two at once would look soft. */
   const draw = (p: number, el: HTMLElement) => {

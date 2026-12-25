@@ -68,21 +68,25 @@ export async function garment(c: HTMLCanvasElement, onAngle?: (deg: number) => v
   gl.bindVertexArray(gl.createVertexArray()); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, i, gl.STATIC_DRAW);
   [[3, gl.SHORT, 0], [2, gl.UNSIGNED_BYTE, 6], [3, gl.BYTE, 8], [2, gl.SHORT, 12]].forEach(([n, t, o], k) => { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, n, t, true, 16, o); });
   const U = (n: string) => gl.getUniformLocation(g, n), ani = gl.getExtension("EXT_texture_filter_anisotropic");
-  const tex = (unit: number, src: HTMLImageElement | Uint8Array | null, size = 1) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); const im = src instanceof HTMLImageElement; gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, im); if (im) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, src || new Uint8Array(4)); gl.generateMipmap(gl.TEXTURE_2D); const w = im ? gl.CLAMP_TO_EDGE : gl.REPEAT; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); if (ani) gl.texParameterf(gl.TEXTURE_2D, ani.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(16, gl.getParameter(ani.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); return t; };
+  const tex = (unit: number, src: HTMLImageElement | Uint8Array | null, size = 1) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); const im = src instanceof HTMLImageElement; gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, im); if (im) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, src || new Uint8Array(4)); gl.generateMipmap(gl.TEXTURE_2D); const w = im ? gl.CLAMP_TO_EDGE : gl.REPEAT; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); if (ani && im) gl.texParameterf(gl.TEXTURE_2D, ani.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(ani.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); return t; };
   tex(0, knit(), 256); ["knit", "tf", "tb", "tl", "tr"].forEach((n, k) => { gl.uniform1i(U(n), k); if (k) tex(k, null); });
   gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
   const on: (string | undefined)[] = [], live: (WebGLTexture | null)[] = [], mvp = U("mvp"), rot = U("rot");
   let yaw = 0, goal = 0, pitch = 0, speed = 0, held = false, raf = 0, dead = false, seen = true, ready = false, last = 0, want = 0, said = NaN;
-  const paint = () => {
-    const r = Math.min(devicePixelRatio || 1, 3), W = Math.max(1, Math.round(c.clientWidth * r)), H = Math.max(1, Math.round(c.clientHeight * r)); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  // Full sharpness whenever it is still. Only a phone that cannot keep up gets lighter frames, and only while it is turning.
+  let q = 1, late = 0, drawn = "", since = 0, ran = false;
+  const paint = (k = 1) => {
+    const r = Math.min(devicePixelRatio || 1, 3) * k, W = Math.max(1, Math.round(c.clientWidth * r)), H = Math.max(1, Math.round(c.clientHeight * r)); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const a = (yaw * Math.PI) / 180, b = (pitch * Math.PI) / 180, C = Math.cos(a), S = Math.sin(a), c2 = Math.cos(b), s2 = Math.sin(b), R = [C, S * s2, -S * c2, 0, c2, s2, S, -C * s2, C * c2];
     const D = 7.2, fit = Math.min(H, W / .9), f = (D / 1.06) * (fit / H), n = 3, z = 12, A = (z + n) / (n - z), B = (2 * z * n) / (n - z), px = (f * H) / W;
     gl.uniformMatrix3fv(rot, false, R); gl.uniformMatrix4fv(mvp, false, [px * R[0], f * R[1], A * R[2], -R[2], px * R[3], f * R[4], A * R[5], -R[5], px * R[6], f * R[7], A * R[8], -R[8], 0, 0, B - A * D, D]);
     gl.drawElements(gl.TRIANGLES, i.length, gl.UNSIGNED_INT, 0); if (yaw !== said) { said = yaw; onAngle?.(yaw); }
   };
-  const step = (t: number) => { raf = 0; if (dead || !seen || !ready) return; const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; let more = held;
+  const step = (t: number) => { raf = 0; if (dead || !seen || !ready) return; const gap = t - last, dt = Math.min(.05, gap / 1000 || .016); last = t; let more = held;
     if (!held) { if (still) { yaw = goal; pitch = 0; } else { if (Math.abs(speed) > 4) { goal += speed * dt; speed *= Math.exp(-dt * 3.4); more = true; } const e = goal - yaw; yaw = Math.abs(e) < .03 ? goal : yaw + e * (1 - Math.exp(-dt * 4.6)); pitch = Math.abs(pitch) < .03 ? 0 : pitch * Math.exp(-dt * 3); more ||= yaw !== goal || pitch !== 0; } }
-    paint(); if (more) wake(); };
+    const pose = `${yaw}|${pitch}`, same = pose === drawn; if (!same) since = t; drawn = pose;
+    if (ran && !same && gap > 30 && q > .45) { if (++late > 3) { q *= .75; late = 0; } } else if (gap < 22) late = 0;
+    paint(more && t - since < 140 ? q : 1); ran = more; if (more) wake(); };
   const wake = () => { if (!raf && !dead && seen) raf = requestAnimationFrame(step); };
   const ro = new ResizeObserver(wake); ro.observe(c); const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; wake(); }); io.observe(c); const lost = (e: Event) => { e.preventDefault(); c.dispatchEvent(new Event("vx:lost")); }; c.addEventListener("webglcontextlost", lost);
   return {
