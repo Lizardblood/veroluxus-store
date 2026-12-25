@@ -2,6 +2,8 @@
 export type RGB = [number, number, number];
 export const rgb = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as RGB;
 export const SET_W = 762, SET_H = 2094;
+/** The layers themselves are larger, so she stays crisp on high-density screens. */
+const FULL_W = 1016, FULL_H = 2792;
 const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
 const FS = `precision mediump float; uniform sampler2D b,m; uniform vec3 x,y; uniform float f; varying vec2 v;
@@ -12,7 +14,7 @@ void main(){ vec4 p=texture2D(b,v); float k=texture2D(m,v).r, s=dot(p.rgb,vec3(.
 
 export async function dyer(canvas: HTMLCanvasElement, noGL = false) {
   const [base, mask] = await Promise.all([load("/film/set/base.webp"), load("/film/set/mask.webp")]);
-  canvas.width = SET_W; canvas.height = SET_H;
+  canvas.width = FULL_W; canvas.height = FULL_H;
   const gl = noGL ? null : canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: "low-power" });
   if (gl) {
     const sh = (t: number, s: string) => { const o = gl.createShader(t)!; gl.shaderSource(o, s); gl.compileShader(o); return o; };
@@ -22,9 +24,10 @@ export async function dyer(canvas: HTMLCanvasElement, noGL = false) {
       const a = gl.getAttribLocation(pr, "a"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
       [base, mask].forEach((im, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); });
       const U = (n: string) => gl.getUniformLocation(pr, n), ux = U("x"), uy = U("y"), uf = U("f"); gl.uniform1i(U("b"), 0); gl.uniform1i(U("m"), 1);
-      let was = ""; return { paint(x: RGB, y: RGB = x, f = 0) { const k = `${x}|${y}|${f.toFixed(3)}`; if (k === was) return; was = k; gl.viewport(0, 0, SET_W, SET_H); gl.uniform3fv(ux, x); gl.uniform3fv(uy, y); gl.uniform1f(uf, f); gl.drawArrays(gl.TRIANGLES, 0, 3); }, gl: true };
+      let was = ""; return { paint(x: RGB, y: RGB = x, f = 0) { const k = `${x}|${y}|${f.toFixed(3)}`; if (k === was) return; was = k; gl.viewport(0, 0, FULL_W, FULL_H); gl.uniform3fv(ux, x); gl.uniform3fv(uy, y); gl.uniform1f(uf, f); gl.drawArrays(gl.TRIANGLES, 0, 3); }, gl: true };
     }
   }
+  canvas.width = SET_W; canvas.height = SET_H;
   const c = canvas.getContext("2d")!, read = (im: HTMLImageElement) => { const t = document.createElement("canvas"); t.width = SET_W; t.height = SET_H; const q = t.getContext("2d", { willReadFrequently: true })!; q.drawImage(im, 0, 0, SET_W, SET_H); return q.getImageData(0, 0, SET_W, SET_H); };
   const B = read(base).data, M = read(mask).data, out = c.createImageData(SET_W, SET_H); let last = "", then = 0, tail = 0;
   const paint = (x: RGB, y: RGB = x, f = 0) => {

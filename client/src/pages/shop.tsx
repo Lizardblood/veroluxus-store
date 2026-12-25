@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { ArrowRight, Sparkles, Minus, Plus, X, Check, Lock, Package, Truck, CircleCheck, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useCart, money, img, type Card, type Config } from "@/lib/store";
-import { canDye, DyedPhoto, LineThumb, photoShows } from "@/lib/photo-color";
+import { canDye, DyedPhoto, LineThumb, photoShows, shownColor } from "@/lib/photo-color";
 import { ProductCard, ProductSkeletons, TrustBar, Logo } from "@/components/brand";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useToast } from "@/hooks/use-toast";
@@ -16,9 +16,10 @@ import { orderEmail, orderHref } from "@/lib/order-email";
 import { Faq } from "@/pages/guides";
 import { Reviews, ReviewOrder, type Review } from "@/components/reviews";
 import NotFound from "@/pages/not-found";
-import { HOME_META, STATIC_META, collectionBySlug, collectionFor, paramsOf, prettySize, productMeta, productsQs, showTitle, shopHref, shopMeta, sizeName, sizeRange } from "@shared/seo";
+import { HOME_META, STATIC_META, collectionBySlug, collectionFor, paramsOf, prettySize, productMeta, productsQs, showTitle, tidyFeatures, shopHref, shopMeta, sizeName, sizeRange } from "@shared/seo";
 import { guideBySlug } from "@shared/guides";
 import { isOffDuty, returnsShort } from "@shared/offduty";
+import { odViews, printsOf } from "@shared/prints";
 
 const wrap = "max-w-7xl mx-auto px-4 sm:px-6";
 const goldBtn = "gold-bg font-semibold rounded-full px-7 h-12 inline-flex items-center justify-center gap-2 hover:brightness-110 transition disabled:opacity-50";
@@ -128,7 +129,17 @@ type Detail = Card & { reviews?: Review[]; offDuty?: { delivery: string; returns
 
 /** Swipeable gallery: native scroll-snap (touch/trackpad swipe), arrows, dots, thumbnails, fullscreen view. */
 type Pick = { id: number; name: string; hex?: string; lineup: boolean };
-function Gallery({ images, title, pick }: { images: string[]; title: string; pick?: Pick }) {
+type Slide = { src: string; made?: string; from?: string };
+function Gallery({ images: photos, title, pick }: { images: string[]; title: string; pick?: Pick }) {
+  // A picked Off-Duty color gets its own set of pictures, each made from the original print files in exactly that color. Photographs follow only when they show that color.
+  // Where a print file isn't in hand yet, that side is the original photograph and says plainly which color it is. A blank back would be untrue.
+  const slides = useMemo<Slide[]>(() => {
+    const made = pick && odViews(pick.id, pick.name), plain = photos.map((src) => ({ src })); if (!made) return plain;
+    const own = photoShows(pick.id, pick.name), g = printsOf(pick.id)?.gaps || "", shown = shownColor(pick.id);
+    const rest: Slide[] = own ? plain.slice(0, 8) : [...(g.includes("back") && photos[1] ? [{ src: photos[1], from: `Back print, photographed on ${shown}` }] : []), ...(g.includes("sleeve") && photos[2] ? [{ src: photos[2], from: `Sleeve print, photographed on ${shown}` }] : [])];
+    return [...made.map((m) => ({ src: m.src, made: m.what })), ...rest];
+  }, [photos, pick?.id, pick?.name]);
+  const images = useMemo(() => slides.map((s) => s.src), [slides]), odMade = !!slides[0]?.made;
   const [idx, setIdx] = useState(0);
   const [zoom, setZoom] = useState(false);
   const track = useRef<HTMLDivElement>(null);
@@ -142,9 +153,9 @@ function Gallery({ images, title, pick }: { images: string[]; title: string; pic
   const onScroll = (el: HTMLDivElement | null) => { if (el) { const i = Math.round(el.scrollLeft / el.clientWidth); if (i !== idx) setIdx(i); } };
   useEffect(() => { setIdx(0); track.current?.scrollTo({ left: 0 }); }, [images[0]]);
   // The picture follows the picked color where we can do that honestly: a recolored preview, or the photo of every color together.
-  const differs = !!pick && !photoShows(pick.id, pick.name), dyed = differs && canDye(pick!.id) && !!pick!.hex, toLineup = differs && pick!.lineup && n > 1;
+  const differs = !!pick && !odMade && !photoShows(pick.id, pick.name), dyed = differs && canDye(pick!.id) && !!pick!.hex, toLineup = differs && pick!.lineup && n > 1;
   useEffect(() => { if (pick) go(toLineup ? n - 1 : 0, track.current, false); }, [pick?.name]);
-  const note = !pick ? null : dyed ? (idx === 0 ? "Digital preview. Fabric may differ slightly." : null) : !differs ? "Shown in this photo." : toLineup && idx === n - 1 ? "This photo shows every color together." : "This photo shows the style, not your color.";
+  const note = !pick ? null : slides[idx]?.made ? `${slides[idx].made[0].toUpperCase()}${slides[idx].made.slice(1)}. Digital preview from the print file.` : slides[idx]?.from ? `${slides[idx].from}.` : dyed ? (idx === 0 ? "Digital preview. Fabric may differ slightly." : null) : !differs ? "Shown in this photo." : toLineup && idx === n - 1 ? "This photo shows every color together." : "This photo shows the style, not your color.";
   useEffect(() => {
     if (!zoom) return;
     requestAnimationFrame(() => go(idx, zTrack.current, false));
@@ -188,7 +199,7 @@ function Gallery({ images, title, pick }: { images: string[]; title: string; pic
       )}
       {zoom && createPortal(
         <div className="fixed inset-0 z-[100] bg-[#1E0A3E] flex flex-col" role="dialog" aria-modal="true" data-testid="gallery-lightbox">
-          <div className="flex justify-between items-center p-4 text-sm text-white/70"><span>{idx + 1} / {n}{pick && differs && <span className="ml-3 text-[#F0D278]">Your color: {pick.name}. {toLineup && idx === n - 1 ? "Every color together." : "Original photo, not your color."}</span>}</span><button onClick={() => setZoom(false)} className="w-10 h-10 rounded-full ring-1 ring-white/20 grid place-items-center hover:ring-[#D4AF37]" aria-label="Close" data-testid="button-lightbox-close"><X size={18} /></button></div>
+          <div className="flex justify-between items-center p-4 text-sm text-white/70"><span>{idx + 1} / {n}{odMade && pick && <span className="ml-3 text-[#F0D278]">{pick.name}. {slides[idx]?.from || (slides[idx]?.made ? `Digital preview, ${slides[idx].made}` : "Photograph")}.</span>}{pick && differs && <span className="ml-3 text-[#F0D278]">Your color: {pick.name}. {toLineup && idx === n - 1 ? "Every color together." : "Original photo, not your color."}</span>}</span><button onClick={() => setZoom(false)} className="w-10 h-10 rounded-full ring-1 ring-white/20 grid place-items-center hover:ring-[#D4AF37]" aria-label="Close" data-testid="button-lightbox-close"><X size={18} /></button></div>
           <div className="relative flex-1 min-h-0">
             <div ref={zTrack} onScroll={() => onScroll(zTrack.current)} className="flex h-full overflow-x-auto snap-x snap-mandatory no-scrollbar" style={{ scrollbarWidth: "none" }}>
               {images.map((s, i) => (
@@ -209,7 +220,7 @@ function Gallery({ images, title, pick }: { images: string[]; title: string; pic
   );
 }
 
-function ProductDetails({ d, fallback, sizes = [], garment }: { d: Details | null; fallback: string; sizes?: string[]; garment?: boolean }) {
+function ProductDetails({ d, fallback, title, sizes = [], garment }: { d: Details | null; fallback: string; title: string; sizes?: string[]; garment?: boolean }) {
   const [unit, setUnit] = useState(0);
   if (!d || (!d.intro.length && !d.features.length && !d.charts.length && !d.care.length)) {
     return fallback ? <div className="mt-8"><div className="font-display text-sm tracking-[0.2em] text-[#D4AF37] mb-3">DETAILS</div><p className="text-sm text-white/65 leading-relaxed">{fallback.slice(0, 900)}</p></div> : null;
@@ -224,7 +235,7 @@ function ProductDetails({ d, fallback, sizes = [], garment }: { d: Details | nul
         <div>
           <div className="font-display text-sm tracking-[0.2em] text-[#D4AF37] mb-3">DETAILS</div>
           {d.intro.map((t, i) => <p key={i} className="text-sm text-white/70 leading-relaxed mb-3">{t}</p>)}
-          {d.features.length > 0 && <ul className="grid sm:grid-cols-2 gap-x-6 gap-y-2 mt-2">{d.features.map((f, i) => <li key={i} className="flex gap-2.5 text-sm text-white/75"><Check size={15} className="text-[#D4AF37] shrink-0 mt-0.5" />{f}</li>)}</ul>}
+          {d.features.length > 0 && <ul className="grid sm:grid-cols-2 gap-x-6 gap-y-2 mt-2">{tidyFeatures(title, d.features).map((f, i) => <li key={i} className="flex gap-2.5 text-sm text-white/75"><Check size={15} className="text-[#D4AF37] shrink-0 mt-0.5" />{f}</li>)}</ul>}
         </div>
       )}
       {chart && (
@@ -366,7 +377,7 @@ export function Product({ id, preview }: { id: string; preview?: boolean }) {
             <li className="flex gap-2.5"><Package size={17} className="text-[#D4AF37] shrink-0" /> Tracking emailed as soon as it ships</li>
             {data.offDuty && <li className="flex gap-2.5" data-testid="text-offduty-returns"><RotateCcw size={17} className="text-[#D4AF37] shrink-0" /><span>{data.offDuty.returns}. <Link href="/returns" className="underline hover:text-white">Returns</Link></span></li>}
           </ul>
-          <ProductDetails sizes={(choices.find((c) => c.name === "Size")?.values || []).map((v) => sizeName(v.v))} d={data.details} fallback={data.body} garment={!!data.offDuty} />
+          <ProductDetails sizes={(choices.find((c) => c.name === "Size")?.values || []).map((v) => sizeName(v.v))} d={data.details} title={data.title} fallback={data.body} garment={!!data.offDuty} />
         </div>
       </div>
       <Reviews list={data.reviews} />

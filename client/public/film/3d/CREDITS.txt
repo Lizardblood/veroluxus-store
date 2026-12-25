@@ -1,0 +1,4 @@
+Hoodie 3D model based on "KAMIHOODIE" by riveraccorsi
+https://sketchfab.com/3d-models/7a325e59c4ed4c05a02a1173b0287f0c
+Licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+Changes: re-cut proportions, simplified, new surface, lighting and ribbing; Veroluxus artwork applied.
