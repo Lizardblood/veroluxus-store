@@ -214,14 +214,16 @@ export const tidyFeatures = (title: string, f: string[]) => {
 };
 export const showTitle = (t: string) => NINE.test(t) ? "Poplin Women's Jogger Scrub Set — 9 Pockets" : tidyTitle(t).replace(/\){2,}$/, ")").replace(/(\bpants?)\s+((?:\d (?:side|back|cargo|coin|cell phone)(?: pockets?)?(?:,| and| &)?\s*){2,})/i, (_, pant: string, list: string) => `${pant}: ${[...list.matchAll(/(\d) (side|back|cargo|coin|cell phone)/gi)].map((m) => `${m[1]} ${m[2].toLowerCase()}`).join(", ")} pocket${/1 (?:side|back|cargo|coin|cell phone)(?: pockets?)?[,&\s]*$/i.test(list) ? "" : "s"}${/\s$/.test(list) ? ", " : ""}`);
 /** Many styles differ only in the pocket details at the end, so the title keeps them. */
-const searchTitle = (raw: string) => { const t = tidyTitle(raw); return t.length <= 120 ? t : cut(t.replace(/\s*\(\s*/g, ", ").replace(/\s*\)/g, ""), 120); };
+/** Same as tidyTitle, but the featured set uses its clean name everywhere people and search engines read it. */
+export const plainTitle = (t: string) => (NINE.test(t) ? showTitle(t) : tidyTitle(t));
+const searchTitle = (raw: string) => { const t = plainTitle(raw); return t.length <= 120 ? t : cut(t.replace(/\s*\(\s*/g, ", ").replace(/\s*\)/g, ""), 120); };
 export function productMeta(p: P): Meta {
   const sizes = p.choices?.find((c) => c.name === "Size")?.values.map((v) => v.v) || [];
   const colors = p.choices?.find((c) => c.name === "Color")?.values.length || 0;
   const range = sizeRange(sizes);
   const bits = [colors > 1 ? `${colors} colors` : "", range ? `sizes ${range}` : ""].filter(Boolean).join(", ");
   return { path: productPath(p), image: p.image, title: brand(searchTitle(p.title)),
-    description: cut(`${cut(tidyTitle(p.title), 90).replace(/\s*\([^)]*$/, "")}.${bits ? ` ${bits[0].toUpperCase() + bits.slice(1)}.` : ""} From $${p.price.toFixed(2)}, free US shipping over $75.`, 200) };
+    description: cut(`${cut(plainTitle(p.title), 90).replace(/\s*\([^)]*$/, "")}.${bits ? ` ${bits[0].toUpperCase() + bits.slice(1)}.` : ""} From $${p.price.toFixed(2)}, free US shipping over $75.`, 200) };
 }
 /** Customer-care inbox: shown on the site, used for replies, and copied on order and support emails. */
 export const CARE_EMAIL = "veroluxus.scrubs@gmail.com";

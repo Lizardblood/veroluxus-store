@@ -2,7 +2,7 @@
 import type { Request, Response } from "express";
 import { catalogVersion, logoPlacements } from "./catalog";
 import { configData, homeData, productsData, productData, verification } from "./storefront";
-import { COLLECTIONS, collectionBySlug, HOME_META, NOT_FOUND_META, STATIC_META, PRODUCT_PARAMS, SITE_NAME, SITE_ORIGIN, paramsOf, productMeta, productPath, productsQs, shopHref, shopMeta, tidyTitle, type Meta, type QA } from "@shared/seo";
+import { COLLECTIONS, collectionBySlug, HOME_META, NOT_FOUND_META, STATIC_META, PRODUCT_PARAMS, SITE_NAME, SITE_ORIGIN, paramsOf, productMeta, productPath, productsQs, shopHref, shopMeta, tidyTitle, plainTitle, type Meta, type QA } from "@shared/seo";
 import { GUIDES, guideBySlug, guideMeta } from "@shared/guides";
 import { OFF_DUTY } from "@shared/offduty";
 
@@ -18,7 +18,7 @@ export function productLd(p: NonNullable<ReturnType<typeof productData>>) {
   const colors = p.choices.find((c: any) => c.name === "Color")?.values.map((v: any) => v.v) || [];
   const free = p.price >= cfg.freeShipOver;
   return {
-    "@type": "Product", "@id": abs(productPath(p)) + "#product", name: tidyTitle(p.title), url: abs(productPath(p)), sku: String(p.id), image: p.images,
+    "@type": "Product", "@id": abs(productPath(p)) + "#product", name: plainTitle(p.title), url: abs(productPath(p)), sku: String(p.id), image: p.images,
     description: productMeta(p).description + (p.details?.features?.length ? " " + p.details.features.slice(0, 6).join(". ") + "." : ""), category: p.category,
     ...(logoPlacements(p.category).length || p.category === OFF_DUTY ? { brand: { "@type": "Brand", name: "Veroluxus" } } : {}),
     ...(colors.length ? { color: colors.slice(0, 40).join(", ") } : {}),
@@ -71,7 +71,7 @@ export function resolvePage(path: string, search: string): Page {
     if (path !== productPath(p)) return page({ status: 301, redirect: join(productPath(p), search), data: [] });
     const cat = COLLECTIONS.find((c) => c.base.category === p.category);
     return page({ meta: { ...productMeta(p), noindex: !p.available || undefined }, data: [[["/api/products", pm[1]], p]],
-      ld: [crumbs([["Home", "/"], ["Shop", "/shop"], ...(cat ? [[cat.h1, `/collections/${cat.slug}`] as [string, string]] : []), [tidyTitle(p.title), productPath(p)]]), productLd(p)] });
+      ld: [crumbs([["Home", "/"], ["Shop", "/shop"], ...(cat ? [[cat.h1, `/collections/${cat.slug}`] as [string, string]] : []), [plainTitle(p.title), productPath(p)]]), productLd(p)] });
   }
   if (/^\/preview\/\d+$/.test(path)) return page({ meta: { path, noindex: true, title: `Private preview | ${SITE_NAME}`, description: "Private preview." }, ssr: false });
   const gm = path.match(/^\/guides\/([a-z0-9-]+)$/);
