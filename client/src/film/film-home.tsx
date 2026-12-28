@@ -185,7 +185,7 @@ function SetScene({ still, price }: { still: boolean; price: number }) {
     const k = s.hold ? s.hold.i : p < FROM ? -1 : p < COLOR - .03 ? (p < .51 ? Math.min(3, Math.floor((p - FROM) / STEP)) : 4) : 5; if (k !== s.stop) { s.stop = k; setStop(k); }
     show(q(".vx-pk"), wind(p, FROM - .01, FROM + .035) * (1 - wind(p, COLOR - .05, COLOR - .01))); show(q(".vx-pk0"), 1 - wind(p, FROM - .04, FROM), -30 * wind(p, FROM - .05, FROM)); show(q(".vx-colors"), wind(p, COLOR - .02, COLOR + .04), 34 * (1 - wind(p, COLOR - .02, COLOR + .05)));
     // For the last two she turns all the way round, and comes back to face us for the colors.
-    const deg = 180 * wind(p, .47, .56) + 180 * wind(p, .6, .665), away = deg > .2 && deg < 359.8 && !!s.turn; if (p > .2 || s.hold) turnOnce();
+    const deg = 180 * wind(p, .47, .56) + 180 * wind(p, .6, .665), away = deg > .2 && deg < 359.8 && !!s.turn; if (p > 0 || s.hold) turnOnce();
     if (away) s.turn!.paint(deg, (w0 * z * Math.min(devicePixelRatio || 1, 3)) / SET_W); fig.classList.toggle("away", away); fig.classList.toggle("flat", !!s.noTurn && deg > 90 && deg < 270);
     if (s.noTurn) fig.style.setProperty("--turn", `${deg > 90 && deg < 270 ? deg - 180 : deg}deg`); fig.classList.toggle("back", deg > 168 && deg < 192 && (away || !!s.noTurn));
     // Thirty-six colors, tied to the scroll. A tap holds one until you scroll on.
