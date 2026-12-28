@@ -74,11 +74,22 @@ export const COLLECTIONS: Collection[] = [
       { h: "Pick the details that matter", p: "Snap fronts open quickly. Rib or knit cuffs stay put over gloves. Side-access openings let you reach your scrub pockets without unbuttoning. No-pocket coats are there for workplaces that don't allow them." },
       { h: "General workwear", p: "These coats are professional apparel. They are not certified protective equipment." },
     ], faq: [{ q: "Do you have kids' lab coats?", a: "Yes. Children's lab coats come in poplin and twill, with snaps or buttons, for school science days and dress-up." }, TWO_X, SHIP], guides: ["lab-coat-buying-guide", "scrub-size-guide"], related: ["scrub-jackets", "kids-scrubs", "scrub-sets"] },
-  { slug: "patient-gowns", base: { category: "Patient Wear" }, label: "Patient wear", h1: "Patient Gowns & Drapes", title: "Patient Gowns & Exam Drapes",
-    description: "Patient gowns and exam drapes for clinics, home care and recovery at home. Shipped in the US, free over $75.",
-    intro: "Gowns and drapes for clinics, home care and recovery at home.",
-    about: [{ h: "Before you order", p: "Patient gowns are hygiene items and can't be returned once opened, so check the measurements on the product page first. They are general-use garments, not certified protective gowns." }],
-    faq: [SHIP], guides: [], related: ["lab-coats", "scrub-caps"] },
+  { slug: "patient-gowns", base: { category: "Patient Wear" }, label: "Patient wear", h1: "Patient Gowns & Drapes", title: "Patient Gowns, XXS to 9X, & Exam Drapes",
+    description: "Cloth patient gowns in sizes XXS to 9X, open front or back, in solids and prints. Plus mammography gowns, children's gowns and exam drapes.",
+    intro: "Cloth gowns and drapes for clinics, home care and recovery at home. Most adult gowns come in XXS to 9X.",
+    about: [
+      { h: "Open front or open back", p: "Both are here, and the title of each gown says which one it is. Sleeves are half, three-quarter or full length. Most gowns have no pockets; one printed style has a chest pocket." },
+      { h: "Sizes in inches", p: "On our standard adult gown chart, XXS is 37 inches at the chest and 39 inches long, 3X is 59 by 46, 5X is 66 by 48.5 and 9X is 83 by 49. A few styles measure slightly differently, so go by the size list on the product page." },
+      { h: "Fabrics", p: "Poplin gowns are 65% polyester and 35% cotton. Microfiber gowns are 100% polyester. Stretch and microfiber stretch gowns add a little spandex for give." },
+      { h: "Before you order", p: "Patient gowns are hygiene items and can't be returned once opened, so check the measurements on the product page first. They are general-use garments, not certified protective gowns." },
+    ],
+    faq: [
+      { q: "Do you have plus size patient gowns?", a: "Yes. Most adult gowns go up to 9X, listed at 83 inches at the chest and 49 inches long. Extended sizes 4X and up are made to order and final sale." },
+      { q: "How do the gowns close?", a: "They tie. Some styles are also listed with a Velcro option; if you need Velcro, tap “Need help?” before you order so we can confirm it for that gown." },
+      { q: "Do you have gowns for children?", a: "Yes, two open-back styles that tie at two points, one solid and one printed. Each comes in two sizes: 33 inch chest by 26 inches long, and 41 inch chest by 35 inches long." },
+      { q: "What sizes are the mammography gowns?", a: "They open at the front, tie closed and are 29 inches long, with a choice of a 50 inch or 80 inch chest." },
+      SHIP,
+    ], guides: ["scrub-fabric-guide"], related: ["plus-size-scrubs", "lab-coats", "scrub-caps"] },
   { slug: "nursing-dresses", base: { category: "Dresses" }, label: "Dresses", h1: "Nursing Dresses", title: "Nursing Scrub Dresses with Pockets",
     description: "Scrub dresses for nurses and clinic staff, with pockets, zip or V-neck styles and extended sizing.",
     intro: "Traditional nursing dresses for clinics, ceremonies and dress codes that call for one.",
@@ -105,11 +116,20 @@ export const COLLECTIONS: Collection[] = [
     intro: "Relaxed cuts for men and women, with straight lines and room through the chest.",
     about: [{ h: "How unisex sizes fit", p: "Unisex styles fit relaxed. Choose by chest for tops and hip for pants, and use the inches on the product page rather than your usual letter size." }],
     faq: [TWO_X, FINAL_SALE, SHIP], guides: ["scrub-size-guide", "scrub-fabric-guide"], related: ["scrub-sets", "scrub-pants", "lab-coats"] },
-  { slug: "kids-scrubs", base: { audience: "Kids" }, label: "Kids", h1: "Kids' Scrubs & Lab Coats", title: "Kids' Scrubs & Children's Lab Coats",
-    description: "Children's scrub sets, lab coats and caps in kids' sizes for career days, dress-up and little helpers.",
-    intro: "Real scrubs and lab coats in children's sizes.",
-    about: [{ h: "Sizing for kids", p: "Children's sizes are listed by age in months and years. Between two sizes, choose the larger one." }],
-    faq: [SHIP], guides: ["lab-coat-buying-guide"], related: ["lab-coats", "printed-scrubs"] },
+  { slug: "kids-scrubs", base: { audience: "Kids" }, label: "Kids", h1: "Kids' Scrubs & Lab Coats", title: "Kids' Scrubs & Lab Coats, 6 Months to 16 Years",
+    description: "Real cloth scrub sets, jogger sets and lab coats for kids, most in sizes 6 months to 16 years. For career days, dress-up and little helpers.",
+    intro: "Real scrubs and lab coats in children's sizes, most from 6 months to 16 years.",
+    about: [
+      { h: "Sizing for kids", p: "Children's sizes are listed by age in months and years. Between two sizes, choose the larger one." },
+      { h: "What the sets are made of", p: "The poplin and printed sets are 65% polyester and 35% cotton. The microfiber jogger set is 100% polyester. The pull-on sets have a V-neck top with two lower pockets, and pants with an elastic waistband and one back pocket." },
+      { h: "Lab coats", p: "Children's lab coats have full sleeves, one chest pocket and two lower pockets, with snaps or plastic buttons. Twill comes in white and black; poplin comes in many more colors." },
+    ],
+    faq: [
+      { q: "Are these real scrubs or a costume?", a: "They are cloth scrubs with working pockets, cut in children's sizes. The one exception is the disposable lab coat, which is made from lightweight non-woven fabric and says so in its title." },
+      { q: "What sizes do kids' scrubs come in?", a: "Most sets, tops, pants and lab coats come in 6, 12, 18 and 24 months, then 3, 4, 6, 8, 10, 12, 14 and 16 years. The printed set skips 4 years." },
+      { q: "Can we match in the same color?", a: "Often. The children's poplin set comes in 36 solid colors, and many adult poplin sets come in the same color names. Compare the color list on both product pages before you order." },
+      SHIP,
+    ], guides: ["lab-coat-buying-guide"], related: ["lab-coats", "printed-scrubs"] },
   { slug: "stretch-scrubs", base: { fabric: "Stretch" }, label: "Stretch", h1: "Stretch Scrubs", title: "Stretch Scrubs That Move with You",
     description: "Stretch scrub sets, tops and pants. Most are a cotton, polyester and spandex blend. Joggers, cargos and V-necks in extended sizes.",
     intro: "Most of these are a soft cotton-rich blend: 60% cotton, 36% polyester, 4% spandex.",
@@ -148,11 +168,20 @@ export const COLLECTIONS: Collection[] = [
       { h: "13X and 14X", p: "Our charts list body measurements up to 12X. For 13X or 14X, tap “Need help?” with your measurements and we'll confirm the fit before you order." },
       { h: "If a size costs more", p: "Some styles add a charge for larger sizes. When they do, the exact amount is shown on the size button before you add to your bag." },
     ], faq: [TWO_X, FINAL_SALE, { q: "What are the measurements for a 6X?", a: "On our standard scrub set chart a 6X fits a 62 to 65 inch chest and 64 to 67 inch hips. Always check the chart on the style you are buying." }], guides: ["plus-size-scrubs-guide", "scrub-size-guide"], related: ["scrub-sets", "womens-scrubs", "unisex-scrubs"] },
-  { slug: "barber-jackets-capes", base: { q: "barber" }, label: "Barber & salon", h1: "Barber Jackets & Capes", title: "Barber Jackets & Capes for the Shop",
-    description: "Barber jackets and capes in poplin, stretch and microfiber, with snap and zip fronts for barbers and stylists.",
-    intro: "Jackets and capes for barbers and stylists.",
-    about: [{ h: "Choosing a jacket", p: "Look at the front closure, sleeve and collar in the title. Sleeveless styles leave your arms free. Collarless styles sit flatter under a cape or apron." }],
-    faq: [TWO_X, SHIP], guides: ["scrub-fabric-guide"], related: ["aprons-chef-wear", "microfiber-scrubs"] },
+  { slug: "barber-jackets-capes", base: { q: "barber" }, label: "Barber & salon", h1: "Barber Jackets & Capes", title: "Barber Jackets & Capes, Jackets XXS to 14X",
+    description: "Barber jackets in sizes XXS to 14X with zip or snap fronts, plus barber capes. Poplin, microfiber, stretch and denim for barbers and stylists.",
+    intro: "Jackets and capes for barbers and stylists. Every jacket comes in XXS to 14X.",
+    about: [
+      { h: "Choosing a jacket", p: "Look at the front closure, sleeve and collar in the title. Sleeveless styles leave your arms free. Collarless styles sit flatter under a cape or apron." },
+      { h: "Pockets and closures", p: "Collared jackets have two or three pockets and close with a zipper or snaps. Two styles have zippers on the lower pockets too. The sleeveless collarless jackets have two front pockets and snaps." },
+      { h: "Jacket sizes in inches", p: "On our standard jacket chart an L fits a 39 to 41 inch chest, 3X fits 50 to 53, 6X fits 62 to 65 and 12X fits 86 to 89. The chart stops at 12X, so for 13X or 14X tap “Need help?” with your measurements before you order." },
+      { h: "Cape sizes", p: "Capes come in three sizes. Poplin and microfiber capes measure 58 by 54, 60 by 57 or 58 by 39 inches. Stretch capes measure 58 by 50, 60 by 50 or 58 by 39 inches." },
+    ],
+    faq: [
+      { q: "Do you have big and tall barber jackets?", a: "Every barber jacket comes in sizes up to 14X. Length grows with size: on most styles it runs from 29 inches in L to 35 inches in 12X. We don't have separate tall lengths." },
+      { q: "Which fabric should I pick?", a: "Poplin is 65% polyester and 35% cotton and has the most colors. Microfiber is 100% polyester, and microfiber stretch adds 3% spandex. Stretch is a cotton, polyester and spandex blend. The denim jacket is 100% cotton." },
+      TWO_X, FINAL_SALE, SHIP,
+    ], guides: ["scrub-fabric-guide", "scrub-size-guide"], related: ["aprons-chef-wear", "microfiber-scrubs"] },
   { slug: "off-duty", base: { category: "Off-Duty" }, label: "Off-Duty", h1: "Off-Duty", title: "Off-Duty: Nurse Hoodies, Crewneck & Tees",
     description: "Heavyweight hoodies, a crewneck and oversized tees for nurses and caregivers after clock-out. Gold VL monogram, printed for you when you order.",
     intro: "Hoodies, a crewneck and oversized tees for the hours that are yours.",
@@ -213,7 +242,7 @@ export function productMeta(p: P): Meta {
   const range = sizeRange(sizes);
   const bits = [colors > 1 ? `${colors} colors` : "", range ? `sizes ${range}` : ""].filter(Boolean).join(", ");
   return { path: productPath(p), image: p.image, title: brand(searchTitle(p.title)),
-    description: cut(`${cut(tidyTitle(p.title), 90).replace(/\s*\([^)]*$/, "")}.${bits ? ` ${bits[0].toUpperCase() + bits.slice(1)}.` : ""} From $${p.price.toFixed(2)}, free US shipping over $75.`, 200) };
+    description: cut(`${searchTitle(p.title)}.${bits ? ` ${bits[0].toUpperCase() + bits.slice(1)}.` : ""} From $${p.price.toFixed(2)}, free US shipping over $75.`, 200) };
 }
 /** Customer-care inbox: shown on the site, used for replies, and copied on order and support emails. */
 export const CARE_EMAIL = "veroluxus.scrubs@gmail.com";
