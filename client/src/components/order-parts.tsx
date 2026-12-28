@@ -1,3 +1,4 @@
+import { showTitle } from "@shared/seo";
 import { useState } from "react";
 
 type Part = { key: string; supplier: string; origin: string; status: string; order_id: string | null; tracking: string | null; carrier: string | null };
@@ -12,7 +13,7 @@ function PartRow({ p, items, act, busy, cartUrl }: { p: Part; items: Item[]; act
   return (
     <div className="py-4 border-t border-white/10 text-sm" data-testid={`part-${p.key}`}>
       <div className="flex justify-between gap-3"><b>{name}</b><span className="text-[#F0D278]">{LABEL[p.status]}</span></div>
-      <ul className="mt-1.5 text-white/65 space-y-0.5">{items.map((l, i) => <li key={i}>{l.qty} × {l.title} <span className="text-white/50">({l.options}{l.design ? `, design ${l.design}` : ""})</span></li>)}</ul>
+      <ul className="mt-1.5 text-white/65 space-y-0.5">{items.map((l, i) => <li key={i}>{l.qty} × {showTitle(l.title)} <span className="text-white/50">({l.options}{l.design ? `, design ${l.design}` : ""})</span></li>)}</ul>
       {p.order_id && <p className="mt-1.5 text-white/60 break-all">Supplier order {p.order_id}</p>}
       {p.status === "paid" && (
         <form onSubmit={(e) => { e.preventDefault(); act("placed", { num: num.trim() }); }} className="mt-3 flex flex-col sm:flex-row gap-2">

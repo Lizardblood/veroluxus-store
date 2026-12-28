@@ -77,8 +77,13 @@ function parse(raw: string): Read | null {
   ].filter(Boolean);
   return { name, extras, notes };
 }
-/** The clean name, or null when this isn't a supplier-style name (Off-Duty and anything unreadable keep their own). */
-export const cleanName = (raw: string) => (SAME as Record<string, string>)[raw] || read(raw)?.name || null;
+/** The clean name, or null when this isn't a supplier-style name (Off-Duty and anything unreadable keep their own). Name and pocket count only. */
+export const cleanName = (raw: string) => read(raw)?.name || null;
+/** For styles whose short names match: the spec that tells them apart ("Pencil pocket"). Shown as a spec line, never as part of the name. */
+export const nameTail = (raw: string) => {
+  const full = (SAME as Record<string, string>)[raw], name = read(raw)?.name; if (!full || !name || !full.startsWith(name)) return "";
+  return full.slice(name.length).replace(/^(?:, | — )/, "").split(", ").map((x) => x[0] + x.slice(1).toLowerCase()).join(", ");
+};
 /** What a cleaned name no longer says, for the details list. */
 export const nameNotes = (raw: string) => read(raw)?.notes || [];
 export const nameParts = (raw: string) => read(raw);

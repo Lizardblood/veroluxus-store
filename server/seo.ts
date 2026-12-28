@@ -21,7 +21,7 @@ const load = <T,>(k: string, d: T): T => { try { return JSON.parse(getSetting(k,
 // ---------- Every page we want found ----------
 type Entry = { path: string; hash: string; images?: string[]; title: string; description: string; kind: "page" | "collection" | "guide" | "product"; text: number };
 let memo: { v: number; list: Entry[] } | null = null;
-const PAGE_REV = "3"; // raise when page copy or layout changes in a way search engines should re-read
+const PAGE_REV = "4"; // raise when page copy or layout changes in a way search engines should re-read
 export function entries(): Entry[] {
   if (memo?.v === catalogVersion) return memo.list;
   const list: Entry[] = [];

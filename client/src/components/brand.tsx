@@ -3,7 +3,7 @@ import { ShoppingBag, Search, Menu, X, Truck, ShieldCheck, RotateCcw, Ruler } fr
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { EmailSignup } from "@/pages/contact";
-import { productPath, showTitle, collectionBySlug } from "@shared/seo";
+import { nameTail, productPath, showTitle, collectionBySlug } from "@shared/seo";
 import { useCart, money, img, type Card, type Config } from "@/lib/store";
 
 /** VL monogram + wordmark, vector: crisp at any size. */
@@ -64,7 +64,7 @@ export function ProductCard({ p }: { p: Card }) {
   return (
     <Link href={productPath(p)} className="group block" data-testid={`card-product-${p.id}`}>
       <div className="relative aspect-[4/5] rounded-xl overflow-hidden product-img ring-1 ring-white/5">
-        <img src={img(p.image, 640)} srcSet={`${img(p.image, 400)} 400w, ${img(p.image, 640)} 640w`} sizes="(max-width:640px) 50vw, 25vw" alt={p.title} loading="lazy" className="absolute inset-0 w-full h-full object-contain p-2 transition-opacity duration-500 group-hover:opacity-0" />
+        <img src={img(p.image, 640)} srcSet={`${img(p.image, 400)} 400w, ${img(p.image, 640)} 640w`} sizes="(max-width:640px) 50vw, 25vw" alt={showTitle(p.title)} loading="lazy" className="absolute inset-0 w-full h-full object-contain p-2 transition-opacity duration-500 group-hover:opacity-0" />
         {p.image2 && <img src={img(p.image2, 640)} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-contain p-2 opacity-0 transition-opacity duration-500 group-hover:opacity-100" />}
         <div className="absolute top-2 left-2 flex gap-1.5">
           {p.trending && <span className="gold-bg text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full">Trending</span>}
@@ -74,6 +74,7 @@ export function ProductCard({ p }: { p: Card }) {
       <div className="pt-3">
         <div className="text-[11px] uppercase tracking-[0.14em] text-[#F0D278]">{p.fabric !== "Other" ? p.fabric : p.category} · {p.audience}</div>
         <h3 className="mt-1 text-sm text-white/90 leading-snug line-clamp-2 group-hover:text-white">{showTitle(p.title)}</h3>
+        {nameTail(p.title) && <div className="mt-0.5 text-xs text-white/60" data-testid={`text-spec-${p.id}`}>{nameTail(p.title)}</div>}
         <div className="mt-1.5 text-[15px] font-semibold text-[#D4AF37]" data-testid={`text-price-${p.id}`}>{money(p.price)}</div>
       </div>
     </Link>

@@ -6,6 +6,7 @@ import { prettyText, sizeRange, LOGO_COPY_PRODUCT } from "@shared/seo";
 import { productReviews, latestReviews } from "./community";
 import { offDutyLive, offDutySold, offDutyReturns, offDutyInfo } from "./offduty";
 import { OFF_DUTY, isOffDuty } from "@shared/offduty";
+import { HOODIE_COPY } from "@shared/hoodies";
 
 /** Owner switch: the stitched-logo wording shows only once the supplier has confirmed the embroidery. */
 export const logoCopyOn = () => getSetting("logo_copy", "") === "1";
@@ -99,7 +100,9 @@ export function shapeProduct(p: any) {
   const jogger = /jogger/i.test(p.title);
   const reviews = productReviews(p.id);
   const details = d ? { ...d, intro: d.intro.map(t), features: d.features.filter((f: string) => !(jogger && /straight[- ]leg/i.test(f))).map(t), care: d.care.map(t), charts: d.charts.map((c: any) => fixChart(c, range)) } : null;
-  return { ...card(p), ...(reviews.length ? { reviews } : {}), ...(p.id === LOGO_COPY_PRODUCT && logoCopyOn() ? { logoCopy: true } : {}), ...(isOffDuty(p.id) ? { offDuty: offDutyInfo(p.id) } : {}), body: jogger ? t(p.body || "").replace(/[ ,]*straight[- ]leg(?: style)?/gi, "") : t(p.body || ""), images: JSON.parse(p.images) as string[], options: JSON.parse(p.options), variants, choices, details, related };
+  // The four lead hoodies carry their own supplied story, so the older one-line intro steps aside.
+  const story = HOODIE_COPY[p.id]?.story; if (story && details) details.intro = [];
+  return { ...card(p), ...(reviews.length ? { reviews } : {}), ...(p.id === LOGO_COPY_PRODUCT && logoCopyOn() ? { logoCopy: true } : {}), ...(isOffDuty(p.id) ? { offDuty: offDutyInfo(p.id) } : {}), body: story || (jogger ? t(p.body || "").replace(/[ ,]*straight[- ]leg(?: style)?/gi, "") : t(p.body || "")), images: JSON.parse(p.images) as string[], options: JSON.parse(p.options), variants, choices, details, related };
 }
 
 export const verification = () => ({ google: getSetting("google_verify", ""), bing: getSetting("bing_verify", "") });

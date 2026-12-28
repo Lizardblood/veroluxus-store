@@ -1,4 +1,5 @@
-import { cleanName, nameNotes } from "./names";
+import { cleanName, nameNotes, nameTail } from "./names";
+export { nameTail };
 /** Shared by the browser app and the server renderer: size wording, page addresses, collections and page metadata.
  *  Everything here is customer-facing. Never mention suppliers, costs or logo pricing. */
 export const SITE_NAME = "Veroluxus Scrubs";
@@ -252,7 +253,7 @@ export function productMeta(p: P): Meta {
   const range = sizeRange(sizes);
   const bits = [colors > 1 ? `${colors} colors` : "", range ? `sizes ${range}` : ""].filter(Boolean).join(", ");
   return { path: productPath(p), image: p.image, title: brand(searchTitle(p.title)),
-    description: cut(`${searchTitle(p.title)}.${bits ? ` ${bits[0].toUpperCase() + bits.slice(1)}.` : ""} From $${p.price.toFixed(2)}, free US shipping over $75.`, 200) };
+    description: cut(`${searchTitle(p.title)}.${nameTail(p.title) ? ` ${nameTail(p.title)}.` : ""}${bits ? ` ${bits[0].toUpperCase() + bits.slice(1)}.` : ""} From $${p.price.toFixed(2)}, free US shipping over $75.`, 200) };
 }
 /** Customer-care inbox: shown on the site, used for replies, and copied on order and support emails. */
 export const CARE_EMAIL = "veroluxus.scrubs@gmail.com";

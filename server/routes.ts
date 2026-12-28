@@ -13,6 +13,7 @@ import { stagingOffDuty } from "./staging";
 import { visitRoutes } from "./visits";
 import { partsOf, hasTap } from "./parts";
 import { placePart, shipPart, deliverPart } from "./ember";
+import { showTitle } from "@shared/seo";
 import { seoRoutes, seoOverview, runSeo, noteSearch, setVerification } from "./seo";
 import { customerShipments, priceCart, createOrder, getOrder, getOrderByNumber, updateOrder, onPaid, notify, sendEmail, cleanEmail, parseOrder, STORE_NAME, addLog, emailRmfDropship, POLICY_VERSION } from "./orders";
 
@@ -109,7 +110,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         params[`line_items[${i}][quantity]`] = String(l.qty);
         params[`line_items[${i}][price_data][currency]`] = "usd";
         params[`line_items[${i}][price_data][unit_amount]`] = String(Math.round(l.price * 100));
-        params[`line_items[${i}][price_data][product_data][name]`] = `${l.title} — ${l.variantTitle}`;
+        params[`line_items[${i}][price_data][product_data][name]`] = `${showTitle(l.title)} — ${l.variantTitle}`;
         params[`line_items[${i}][price_data][product_data][images][0]`] = l.image;
       });
       if (priced.shipping > 0) {

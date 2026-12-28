@@ -60,7 +60,7 @@ export function resolvePage(path: string, search: string): Page {
     const first = d.page === 1;
     return page({ meta: { ...meta, image: d.items[0]?.image }, data: [[["/api/products", productsQs(all)], d]], ld: meta.noindex ? [] : [
       crumbs([["Home", "/"], ["Shop", "/shop"], ...(c ? [[c.h1, `/collections/${c.slug}`] as [string, string]] : [])]),
-      { "@type": "CollectionPage", url: abs(meta.path), name: c?.h1 || "All scrubs & uniforms", description: meta.description, isPartOf: { "@id": abs("/#site") }, mainEntity: { "@type": "ItemList", numberOfItems: d.items.length, itemListElement: d.items.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: abs(productPath(p)), name: tidyTitle(p.title) })) } },
+      { "@type": "CollectionPage", url: abs(meta.path), name: c?.h1 || "All scrubs & uniforms", description: meta.description, isPartOf: { "@id": abs("/#site") }, mainEntity: { "@type": "ItemList", numberOfItems: d.items.length, itemListElement: d.items.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: abs(productPath(p)), name: plainTitle(p.title) })) } },
       ...(first && c ? faqLd(c.faq) : []),
     ] });
   }

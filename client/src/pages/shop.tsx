@@ -17,7 +17,7 @@ import { orderEmail, orderHref } from "@/lib/order-email";
 import { Faq } from "@/pages/guides";
 import { Reviews, ReviewOrder, type Review } from "@/components/reviews";
 import NotFound from "@/pages/not-found";
-import { HOME_META, STATIC_META, collectionBySlug, collectionFor, paramsOf, prettySize, productMeta, productsQs, showTitle, tidyFeatures, shopHref, shopMeta, sizeName, sizeRange } from "@shared/seo";
+import { nameTail, HOME_META, STATIC_META, collectionBySlug, collectionFor, paramsOf, prettySize, productMeta, productsQs, showTitle, tidyFeatures, shopHref, shopMeta, sizeName, sizeRange } from "@shared/seo";
 import { guideBySlug } from "@shared/guides";
 import { isOffDuty, POLICY } from "@shared/offduty";
 import { HOODIE_COPY, WHY, SIZING } from "@shared/hoodies";
@@ -222,14 +222,14 @@ function Gallery({ images: photos, title, pick }: { images: string[]; title: str
   );
 }
 
-const Kicker = ({ children }: { children: React.ReactNode }) => <h2 className="font-display text-sm tracking-[0.2em] text-[#D4AF37] mb-3">{children}</h2>;
+const Kicker = ({ children }: { children: React.ReactNode }) => <h2 className="font-display uppercase text-sm tracking-[0.2em] text-[#D4AF37] mb-3">{children}</h2>;
 /** Story, then why it feels different. Only the hoodies with their own copy have these. */
 function HoodieStory({ id }: { id: number }) {
   const c = HOODIE_COPY[id];
   return (
     <div className="mt-9 space-y-9" data-testid="hoodie-story">
-      <section><Kicker>THE STORY</Kicker><p className="text-[15px] text-white/85 leading-relaxed">{c.story}</p></section>
-      <section><Kicker>WHY YOU'LL FEEL THE DIFFERENCE</Kicker>
+      <section><Kicker>Story</Kicker><p className="text-[15px] text-white/85 leading-relaxed">{c.story}</p></section>
+      <section><Kicker>Why you'll feel the difference</Kicker>
         <ul className="space-y-3">{[WHY[0], ...c.points, ...WHY.slice(1)].map(([h, p]) => <li key={h} className="flex gap-2.5 text-sm text-white/75 leading-relaxed"><Check size={15} className="text-[#D4AF37] shrink-0 mt-1" /><span><b className="text-white">{h}</b> — {p}</span></li>)}</ul>
       </section>
     </div>
@@ -239,7 +239,7 @@ function SizingReturns({ id }: { id: number }) {
   const c = HOODIE_COPY[id];
   return (
     <section className="mt-9" data-testid="sizing-returns">
-      <Kicker>{c ? "SIZING & RETURNS — PLEASE READ BEFORE YOU ORDER" : "SIZING & RETURNS"}</Kicker>
+      <Kicker>{c ? "Sizing & returns — please read before you order" : "Sizing & returns"}</Kicker>
       <div className="space-y-3 text-sm text-white/75 leading-relaxed">
         {c ? SIZING.map(([h, p]) => <p key={h}><b className="text-white">{h}</b> {p}</p>)
           : <><p><b className="text-white">{POLICY.promise.h}</b> {POLICY.promise.p}</p><p><b className="text-white">{POLICY.size.h}</b> {POLICY.size.p}</p><p>{POLICY.why}</p></>}
@@ -336,6 +336,7 @@ export function Product({ id, preview }: { id: string; preview?: boolean }) {
         <div className="pb-24 md:pb-0">
           <div className="flex gap-2">{data.trending && <span className="gold-bg text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">Trending</span>}{data.isNew && <span className="bg-[#2B1055] text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">New</span>}</div>
           <h1 className="font-display text-xl sm:text-2xl leading-snug mt-3 text-white" data-testid="text-product-title">{showTitle(data.title)}</h1>
+          {nameTail(data.title) && <p className="mt-1.5 text-sm text-white/65" data-testid="text-product-spec">{nameTail(data.title)}</p>}
           <div className="text-2xl font-semibold text-[#D4AF37] mt-3" data-testid="text-product-price">{money(unitPrice)}</div>
           <div className="text-xs text-white/50 mt-1">{cfg && `Free shipping over ${money(cfg.freeShipOver)}`}</div>
           <div className="gold-line my-6" />
@@ -448,7 +449,7 @@ export function CartDrawer() {
               <div className="relative w-20 h-24 rounded-lg product-img shrink-0 overflow-hidden"><LineThumb l={l} w={200} className="w-full h-full object-contain p-1" /></div>
               <div className="flex-1 min-w-0">
                 <div className="text-sm leading-snug line-clamp-2">{showTitle(l.title)}</div>
-                <div className="text-xs text-white/50 mt-1">{l.variantTitle}</div>
+                <div className="text-xs text-white/50 mt-1">{[nameTail(l.title), l.variantTitle].filter(Boolean).join(" · ")}</div>
                 <div className="flex items-center justify-between mt-2.5">
                   <div className="flex items-center h-8 rounded-full ring-1 ring-white/15">
                     <button onClick={() => cart.setQty(l.key, l.qty - 1)} className="w-8 grid place-items-center" aria-label="Decrease"><Minus size={13} /></button>
@@ -639,7 +640,7 @@ export function OrderStatus() {
         <div className="flex justify-between font-semibold"><span>Total</span><span className="text-[#D4AF37]">{money(data.total)}</span></div>
       </div>
       <ReviewOrder data={data} email={email} />
-      <p className="text-sm text-white/55 text-center mt-6">{data.shipments ? <>We'll email tracking for each package as it ships.{Array.from(new Set<string>(data.items.map((l: any) => l.delivery ? `${data.items.filter((x: any) => x.delivery === l.delivery).map((x: any) => x.title).join(", ")}: ${l.delivery[0].toLowerCase() + l.delivery.slice(1)}.` : "Scrubs usually ship within 3–7 business days."))).map((t) => <span key={t} className="block mt-1">{t}</span>)}</> : "We'll email you tracking as soon as your order ships, usually within 3–7 business days."}</p>
+      <p className="text-sm text-white/55 text-center mt-6">{data.shipments ? <>We'll email tracking for each package as it ships.{Array.from(new Set<string>(data.items.map((l: any) => l.delivery ? `${data.items.filter((x: any) => x.delivery === l.delivery).map((x: any) => showTitle(x.title)).join(", ")}: ${l.delivery[0].toLowerCase() + l.delivery.slice(1)}.` : "Scrubs usually ship within 3–7 business days."))).map((t) => <span key={t} className="block mt-1">{t}</span>)}</> : "We'll email you tracking as soon as your order ships, usually within 3–7 business days."}</p>
       <div className="text-center mt-6"><Link href="/shop" className={ghostBtn}>Continue shopping</Link></div>
     </div>
   );

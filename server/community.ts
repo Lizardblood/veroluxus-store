@@ -67,9 +67,9 @@ export function communityRoutes(app: Express, admin: (q: Request, r: Response, n
     const l = o.items.find((i: any) => i.productId === productId);
     if (o.status !== "delivered" || o.payment_mode === "test" && process.env.STRIPE_SECRET_KEY || !l) return res.status(409).json({ message: "Reviews open once your order is delivered." });
     if (reviews().some((r) => r.order === o.number && r.productId === productId)) return res.status(409).json({ message: "You've already reviewed this item. Thank you." });
-    setSetting("reviews", JSON.stringify([{ id: "R" + Date.now().toString(36).toUpperCase(), at: new Date().toISOString(), order: o.number, productId, product: l.title, name: o.name.trim().split(/\s+/)[0], rating, text, state: "pending" } satisfies Review, ...reviews()]));
+    setSetting("reviews", JSON.stringify([{ id: "R" + Date.now().toString(36).toUpperCase(), at: new Date().toISOString(), order: o.number, productId, product: showTitle(l.title), name: o.name.trim().split(/\s+/)[0], rating, text, state: "pending" } satisfies Review, ...reviews()]));
     const owners = cleanEmails(process.env.OWNER_EMAIL);
-    if (owners.length) void sendEmail({ to: owners.join(","), bcc: careBcc(owners), subject: `New ${rating}-star review: ${l.title}`, text: `${text || "(no comment)"}\n\nOrder ${o.number}\n\nPublish it from your owner dashboard.` });
+    if (owners.length) void sendEmail({ to: owners.join(","), bcc: careBcc(owners), subject: `New ${rating}-star review: ${showTitle(l.title)}`, text: `${text || "(no comment)"}\n\nOrder ${o.number}\n\nPublish it from your owner dashboard.` });
     res.json({ ok: true });
   });
 

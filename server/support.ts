@@ -13,7 +13,7 @@ import { hasTap } from "./parts";
 import { offDutySold, offDutyReturns } from "./offduty";
 import { returnsText } from "@shared/offduty";
 import { pricing } from "./catalog";
-import { prettySize, productPath, CARE_EMAIL } from "@shared/seo";
+import { nameTail, showTitle, prettySize, productPath, CARE_EMAIL } from "@shared/seo";
 import { productData, logoCopyOn } from "./storefront";
 
 const SITE = process.env.SITE_URL || "https://www.veroluxus.com";
@@ -51,7 +51,7 @@ function lookupOrder(number: string, email: string): any {
   if (!o || o.email.toLowerCase() !== String(email || "").trim().toLowerCase()) return { found: false, note: "No order matches that number and email." };
   return {
     found: true, number: o.number, status: STATUS_TEXT[o.status] || o.status, placedOn: o.created_at.slice(0, 10),
-    items: o.items.map((l: any) => `${l.qty} × ${l.title} (${l.variantTitle})`), total: `$${o.total.toFixed(2)}`,
+    items: o.items.map((l: any) => `${l.qty} × ${showTitle(l.title)} (${l.variantTitle})`), total: `$${o.total.toFixed(2)}`,
     carrier: o.carrier || null, tracking: o.tracking || null, ...(hasTap(o) ? { shipments: customerShipments(o) } : {}), trackPage: `${SITE}/track`,
   };
 }
@@ -71,7 +71,7 @@ function searchProducts(query: string, opts: { category?: string; maxPrice?: num
     .filter((x, i, arr) => arr.findIndex((y) => y.r.title === x.r.title) === i).slice(0, 4);
   return scored.map(({ r }) => {
     const ch = JSON.parse(r.choices || "[]");
-    return { id: r.id, title: r.title, price: r.min_price, category: r.category, image: JSON.parse(r.images)[0], url: `${SITE}${productPath(r)}`,
+    return { id: r.id, title: showTitle(r.title), ...(nameTail(r.title) ? { spec: nameTail(r.title) } : {}), price: r.min_price, category: r.category, image: JSON.parse(r.images)[0], url: `${SITE}${productPath(r)}`,
       colors: ch.find((c: any) => c.name === "Color")?.values.length || 0, sizes: (ch.find((c: any) => c.name === "Size")?.values || []).map((v: any) => prettySize(v.v)) };
   });
 }
@@ -84,7 +84,7 @@ function getProduct(id: number): any {
   const clean = productData(p.id)!;
   const d = clean.details;
   return {
-    found: true, id: p.id, title: p.title, price: p.min_price, available: !!p.available, url: `${SITE}${productPath(p)}`,
+    found: true, id: p.id, title: showTitle(p.title), price: p.min_price, available: !!p.available, url: `${SITE}${productPath(p)}`,
     colors: ch.find((c: any) => c.name === "Color")?.values.map((v: any) => v.v) || [],
     sizes: (ch.find((c: any) => c.name === "Size")?.values || []).map((v: any) => v.addPrice ? `${prettySize(v.v)} (+$${v.addPrice})` : prettySize(v.v)),
     features: d?.features?.slice(0, 10) || [], ...(clean.offDuty || {}), description: d?.intro?.join(" ").slice(0, 600) || clean.body.slice(0, 600),

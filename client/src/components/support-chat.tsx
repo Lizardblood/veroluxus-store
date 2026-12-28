@@ -4,7 +4,7 @@ import { productPath, showTitle } from "@shared/seo";
 import { MessageCircle, X, Send, Package, Ruler, Truck, RotateCcw, User, Loader2, Sparkles } from "lucide-react";
 import { money, img } from "@/lib/store";
 
-type P = { id: number; title: string; price: number; image: string };
+type P = { id: number; url?: string; title: string; price: number; image: string };
 type M = { role: "user" | "assistant"; content: string; products?: P[]; order?: any; ask?: "handoff"; ticket?: string; orderForm?: boolean };
 const KEY = "vx_chat_v2";
 const HINT_KEY = "vx_chat_hint";
@@ -128,7 +128,7 @@ export function SupportChat() {
                 {m.products && m.products.length > 0 && (
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     {m.products.slice(0, 4).map((p) => (
-                      <Link key={p.id} href={productPath(p)} onClick={() => window.matchMedia("(max-width: 639px)").matches && setOpen(false)} className="rounded-xl overflow-hidden ring-1 ring-white/10 hover:ring-[#D4AF37] transition bg-white/[0.03]">
+                      <Link key={p.id} href={p.url ? new URL(p.url).pathname : productPath(p)} onClick={() => window.matchMedia("(max-width: 639px)").matches && setOpen(false)} className="rounded-xl overflow-hidden ring-1 ring-white/10 hover:ring-[#D4AF37] transition bg-white/[0.03]">
                         <div className="aspect-[4/5] product-img"><img src={img(p.image, 300)} alt="" className="w-full h-full object-contain p-1.5" /></div>
                         <div className="p-2"><div className="text-[11.5px] leading-snug line-clamp-2 text-white/85">{showTitle(p.title)}</div><div className="text-[12px] font-semibold text-[#D4AF37] mt-1">{money(p.price)}</div></div>
                       </Link>

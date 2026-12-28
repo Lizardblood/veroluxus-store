@@ -1,6 +1,6 @@
 import { sqlite } from "./db";
 import { persistOrder } from "./persist";
-import { prettySize, CARE_EMAIL } from "@shared/seo";
+import { prettySize, showTitle, CARE_EMAIL } from "@shared/seo";
 import { emitOrder } from "./ember";
 import { RMF, DROPSHIP_VARIANT, EXTRA_SERVICE_VARIANT, liveVariant, pricing, logoCostFor, logoPlacements } from "./catalog";
 import { offDutyLine } from "./offduty";
@@ -43,7 +43,7 @@ export function priceCart(items: { productId: number; variantId: number; qty: nu
     const p = sqlite.prepare("SELECT * FROM products WHERE id=?").get(it.productId) as any;
     if (!p) throw new Error("A product in your cart is no longer available.");
     const v = JSON.parse(p.variants).find((x: any) => x.id === it.variantId);
-    if (!v || !v.available) throw new Error(`${p.title} (${v?.options?.join(" / ") || "option"}) just sold out.`);
+    if (!v || !v.available) throw new Error(`${showTitle(p.title)} (${v?.options?.join(" / ") || "option"}) just sold out.`);
     const qty = Math.max(1, Math.min(50, Math.floor(it.qty)));
     // Sizes/colors configured at RMF outside Shopify variants: validate and add any size upcharge.
     const choices = JSON.parse(p.choices || "[]") as any[];
@@ -53,7 +53,7 @@ export function priceCart(items: { productId: number; variantId: number; qty: nu
     for (const c of choices) {
       const pick = it.attrs?.[c.name];
       const val = c.values.find((x: any) => x.v === pick);
-      if (!val) throw new Error(`Please choose a ${c.name.toLowerCase()} for ${p.title}.`);
+      if (!val) throw new Error(`Please choose a ${c.name.toLowerCase()} for ${showTitle(p.title)}.`);
       attrs[c.name] = val.v;
       addPrice += c.name === "Color" ? 0 : val.addPrice; addCost += val.addCost;
       if (val.addon) addons.push({ id: val.addon, qty }); else if (val.addCost > 0) manualUpcharge = true;
@@ -115,7 +115,7 @@ export function buildRmfCartUrl(o: any): string | null {
 }
 
 /** Packages in an order with Off-Duty items, as the customer may see them. */
-export const customerShipments = (o: any) => partsOf(o).map((p) => ({ status: p.status, tracking: p.tracking, carrier: p.carrier, items: partLines(o, p.key).map((l) => ({ qty: l.qty, title: l.title })) }));
+export const customerShipments = (o: any) => partsOf(o).map((p) => ({ status: p.status, tracking: p.tracking, carrier: p.carrier, items: partLines(o, p.key).map((l) => ({ qty: l.qty, title: showTitle(l.title) })) }));
 
 /** Runs automatically when payment clears: live stock/cost check at RMF, margin check, cart link, notifications. */
 export async function onPaid(id: number, sendEmails = true) {
@@ -199,7 +199,7 @@ export async function notify(kind: string, o: any) {
   const from = process.env.EMAIL_FROM;
   if (!key || !from) return;
   const money = (n: number) => `$${n.toFixed(2)}`;
-  const lines = o.items.map((l: any) => `${l.qty} × ${l.title} (${l.variantTitle}) ${money(l.price * l.qty)}`).join("\n");
+  const lines = o.items.map((l: any) => `${l.qty} × ${kind.startsWith("customer") ? showTitle(l.title) : l.title} (${l.variantTitle}) ${money(l.price * l.qty)}`).join("\n");
   let to = o.email, subject = "", text = "";
   if (kind === "owner_new_order") {
     const owners = cleanEmails(process.env.OWNER_EMAIL);
@@ -213,7 +213,7 @@ export async function notify(kind: string, o: any) {
     subject = `${STORE_NAME}: order ${o.number} confirmed`;
     const tl = o.items.filter(isTap), scrubs = tl.length < o.items.length;
     const when = !tl.length ? "We're preparing it now and will email tracking once it ships (usually 3–7 business days)."
-      : `We're preparing it now and will email tracking as each package ships.\n${Array.from(new Set<string>(tl.map((l: any) => l.delivery))).map((d) => `\n${tl.filter((l: any) => l.delivery === d).map((l: any) => l.title).join(", ")}: ${d[0].toLowerCase() + d.slice(1)}.`).join("")}${scrubs ? "\nScrubs: usually ship in 3–7 business days." : ""}`;
+      : `We're preparing it now and will email tracking as each package ships.\n${Array.from(new Set<string>(tl.map((l: any) => l.delivery))).map((d) => `\n${tl.filter((l: any) => l.delivery === d).map((l: any) => showTitle(l.title)).join(", ")}: ${d[0].toLowerCase() + d.slice(1)}.`).join("")}${scrubs ? "\nScrubs: usually ship in 3–7 business days." : ""}`;
     const std = `Unworn scrubs can be returned within 14 days of delivery: ${SITE}/returns`;
     const ret = !tl.length ? std : `${returnsText}${scrubs ? `\n\n${std}` : `\n\nFull policy: ${SITE}/returns`}`;
     text = `Hi ${o.name.split(" ")[0]},\n\nThanks for your order. ${when}\n\n${lines}\nTotal ${money(o.total)}\n\nTrack anytime with order number ${o.number} and this email at ${SITE}/track\n\nQuestions? Reply to this email or chat with us on our site. ${ret}`;

@@ -31,5 +31,5 @@ Real page addresses. Public pages are drawn on the server (`server/pages.ts`) an
 - Stitched-logo wording shows only when the owner switch is on.
 - API responses for admin, Ember and customer endpoints are kept out of the logs.
 - Off-Duty policy: one text in `shared/offduty.ts` (`POLICY`), used by the returns page, product pages, checkout, emails and chat. Edit it there only. Scrubs keep their own policy.
-- Display names: `shared/names.ts` shortens supplier titles for display; originals stay in the data for URLs and orders. After new products arrive, rerun `npx tsx script/same-names.ts <products.json>` so no two products share a name.
+- Display names: `shared/names.ts` shortens supplier titles for display; originals stay in the data for URLs and orders. After new products arrive, rerun `npx tsx script/same-names.ts <products.json>` so names that match get a spec line (`nameTail`) telling them apart. Names stay fabric, style and pocket count only.
 - Color never changes a price. `addPrice` on colors is forced to 0; sizes keep theirs.
