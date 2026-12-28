@@ -47,7 +47,7 @@ function useNear(ref: RefObject<HTMLElement | null>, margin = "1200px 0px") { co
 
 // ---------------- The hero: her, and the VL cast in gold ----------------
 const frames = (wide: boolean) => (wide ? 20 : 25), WIDE = "(min-aspect-ratio: 1/1)";
-const plate = (wide: boolean, i: number, hd = false, ext = "avif") => `/film/gold/${wide ? "l" : "p"}${String(i).padStart(2, "0")}${hd ? "h" : ""}.${ext}?v=4`;
+const plate = (wide: boolean, i: number, hd = false, ext = "avif") => `/film/gold/${wide ? "l" : "p"}${String(i).padStart(2, "0")}${hd ? "h" : ""}.${ext}?v=5`;
 /** A still from the gold scene. Tall screens get up to 1440 x 2560, wide ones up to 2560 x 1440, so it is never stretched. `at` is [tall, wide]. */
 function Plate({ at, lazy, className = "" }: { at: [number, number]; lazy?: boolean; className?: string }) {
   const set = (w: boolean, ext: string) => `${plate(w, at[w ? 1 : 0], false, ext)} ${w ? 1920 : 1080}w, ${plate(w, at[w ? 1 : 0], true, ext)} ${w ? 2560 : 1440}w`;
