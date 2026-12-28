@@ -3,6 +3,7 @@ import { Link, useLocation, useSearch, useParams } from "wouter";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { track, fbIds, adsOptedOut } from "@/lib/pixel";
 import { gtCart, gtPurchase } from "@/lib/groundtruth";
+import { visitBag } from "@/lib/visits";
 import { createPortal } from "react-dom";
 import { ArrowRight, Sparkles, Minus, Plus, X, Check, Lock, Package, Truck, CircleCheck, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
@@ -292,6 +293,7 @@ export function Product({ id, preview }: { id: string; preview?: boolean }) {
     const vt = prettySize(choices.length ? choices.map((c) => attrs[c.name]).join(" / ") : variant.options.filter((x) => x !== "Default Title").join(" / ") || "One size");
     track("AddToCart", { content_ids: [String(data.id)], content_type: "product", content_name: data.title, num_items: qty, value: Math.round(unitPrice * qty * 100) / 100, currency: "USD" });
     gtCart(Math.round(unitPrice * qty * 100) / 100);
+    visitBag();
     cart.add({ key: `${variant.id}|${choices.map((c) => attrs[c.name]).join("|")}`, productId: data.id, variantId: variant.id, attrs: choices.length ? { ...attrs } : undefined, title: data.title, variantTitle: vt, image: data.image, price: Math.round(unitPrice * 100) / 100, qty, hex: colorHex });
   };
   return (

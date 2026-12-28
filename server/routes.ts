@@ -10,6 +10,7 @@ import { emberRoutes, emitOrder, placeOrder, recordRefund } from "./ember";
 import { communityRoutes, reviewedProducts } from "./community";
 import { offDutyRoutes } from "./offduty";
 import { stagingOffDuty } from "./staging";
+import { visitRoutes } from "./visits";
 import { partsOf, hasTap } from "./parts";
 import { placePart, shipPart, deliverPart } from "./ember";
 import { seoRoutes, seoOverview, runSeo, noteSearch, setVerification } from "./seo";
@@ -63,6 +64,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   communityRoutes(app, admin);
   offDutyRoutes(app, admin);
   void stagingOffDuty();
+  visitRoutes(app, admin);
 
   app.get("/api/health", (_q, r) => r.json({ ok: true }));
   app.get("/api/config", (_req, res) => { res.json(configData()); });

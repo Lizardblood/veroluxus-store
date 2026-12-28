@@ -1,5 +1,6 @@
 /** The search engine: sitemap, robots, product feed, llms.txt, change detection with IndexNow, self-audit and visit counts.
  *  Runs by itself after every live catalog sync (every 6 hours). */
+import { flushVisits } from "./visits";
 import crypto from "node:crypto";
 import type { Express, Request } from "express";
 import { sqlite, getSetting, setSetting } from "./db";
@@ -139,7 +140,7 @@ function noteVisit(req: Request) {
   if (bot) return inc(day().bots, bot[1]);
   let src = "";
   try { const h = new URL(String(req.headers.referer || "")).hostname; src = REFS.find(([re]) => re.test(h))?.[1] || ""; } catch {}
-  if (!src && typeof req.query.utm_source === "string") src = REFS.find(([re]) => re.test(String(req.query.utm_source).toLowerCase()))?.[1] || "";
+  if (!src && typeof req.query.utm_source === "string") { const u = req.query.utm_source.toLowerCase(); src = REFS.find(([re, n]) => re.test(u) || n.toLowerCase() === u)?.[1] || ""; }
   if (src) { inc(day().refs, src); inc(day().land, req.path.slice(0, 120)); }
 }
 /** On-site searches show what shoppers want in their own words. Anything that could identify someone is dropped. */
@@ -218,5 +219,5 @@ export function seoRoutes(app: Express) {
   app.get(/^\/([a-f0-9]{32})\.txt$/, (q, r, next) => { if ((q.params as any)[0] !== indexNowKey()) return next(); r.type("text/plain").send(indexNowKey()); });
   setInterval(flushStats, 5 * 60_000).unref();
   // Render sends SIGTERM on every deploy: save the counters first.
-  process.once("SIGTERM", async () => { try { await flushStats(); } catch {} process.exit(0); });
+  process.once("SIGTERM", async () => { await Promise.allSettled([flushStats(), flushVisits()]); process.exit(0); });
 }

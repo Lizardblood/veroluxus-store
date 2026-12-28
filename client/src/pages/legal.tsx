@@ -150,7 +150,7 @@ export function Terms() {
 
 export function Privacy() {
   return (
-    <Doc date="December 24, 2026" path="/privacy" testid="page-privacy" title="Privacy Policy" intro="This policy explains what information Veroluxus Scrubs collects when you visit veroluxus.com or shop with us, how we use it, and the choices you have. We don't sell your personal information for money. We do use advertising tools from Meta and GroundTruth, which some state laws treat as “sharing” for targeted advertising, and you can opt out at any time (see section 5).">
+    <Doc date="December 28, 2026" path="/privacy" testid="page-privacy" title="Privacy Policy" intro="This policy explains what information Veroluxus Scrubs collects when you visit veroluxus.com or shop with us, how we use it, and the choices you have. We don't sell your personal information for money. We do use advertising tools from Meta and GroundTruth, which some state laws treat as “sharing” for targeted advertising, and you can opt out at any time (see section 5).">
       <S h="1. Information we collect">
         <UL items={[
           <><b className="text-white/85">Order information:</b> name, email, phone (optional), shipping address and the items you buy.</>,
@@ -170,7 +170,7 @@ export function Privacy() {
         <p>We may also disclose information if required by law, to protect our rights or customers, or as part of a sale or transfer of the business.</p>
       </S>
       <S h="4. Cookies, pixels and storage">
-        <p>We use your browser's local storage to remember your shopping bag, your chat conversation and your privacy choice. With your browser's permission, the Meta Pixel sets cookies (such as <code>_fbp</code> and <code>_fbc</code>) that help Meta recognize your browser, attribute purchases to our ads and limit repeat ads. You can also control ad tracking in your browser settings and in your <a href="https://accountscenter.facebook.com/ad_preferences" target="_blank" rel="noreferrer" className="underline hover:text-white">Meta ad preferences</a>.</p>
+        <p>We use your browser's local storage to remember your shopping bag, your chat conversation and your privacy choice, and to keep our own visit totals (the date of your last visit and how this one started, such as a search engine or ad). Those totals don't include your name, IP address or any ID for you, and aren't shared with advertisers. With your browser's permission, the Meta Pixel sets cookies (such as <code>_fbp</code> and <code>_fbc</code>) that help Meta recognize your browser, attribute purchases to our ads and limit repeat ads. You can also control ad tracking in your browser settings and in your <a href="https://accountscenter.facebook.com/ad_preferences" target="_blank" rel="noreferrer" className="underline hover:text-white">Meta ad preferences</a>.</p>
         <p>The GroundTruth pixel sets a cookie (<code>gtpx_state</code>) that recognizes your browser and links visits and purchases to our ads. You can also use GroundTruth's own <a href="https://www.groundtruth.com/privacy-rights/" target="_blank" rel="noreferrer" className="underline hover:text-white">privacy choices</a>.</p>
       </S>
       <S h="5. Your privacy choices: opt out of targeted advertising">
@@ -187,7 +187,7 @@ export function Privacy() {
         <p>Our site is meant for adults and isn't directed to children under 13. We don't knowingly collect their personal information.</p>
       </S>
       <S h="9. Changes">
-        <p>We may update this policy. The effective date at the top shows when it last changed. This version adds the GroundTruth pixel.</p>
+        <p>We may update this policy. The effective date at the top shows when it last changed. This version adds our own visit totals.</p>
       </S>
     </Doc>
   );

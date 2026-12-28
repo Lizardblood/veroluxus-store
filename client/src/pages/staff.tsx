@@ -1,3 +1,4 @@
+import { markOwner } from "@/lib/visits";
 import { OrderParts } from "@/components/order-parts";
 /** Staff sign-in: orders, tracking and messages only. No costs, pricing, refunds or settings. */
 import { useState } from "react";
@@ -24,7 +25,7 @@ export default function Staff() {
   const fail = (e: any) => toast({ title: e.message, variant: "destructive" });
   const login = useMutation({
     mutationFn: async () => { if (f.email.trim().toLowerCase() !== CARE_EMAIL) throw new Error("Wrong email or access key"); await call(f.key.trim(), "/me"); },
-    onSuccess: () => setKey(f.key.trim()), onError: () => fail(new Error("Wrong email or access key")),
+    onSuccess: () => { markOwner(); setKey(f.key.trim()); }, onError: () => fail(new Error("Wrong email or access key")),
   });
   const orders = useQuery<any>({ queryKey: ["staff-orders", key], enabled: !!key, queryFn: () => call(key, "/orders?limit=100"), refetchInterval: 30000 });
   const msgs = useQuery<any>({ queryKey: ["staff-messages", key], enabled: !!key, queryFn: () => call(key, "/messages?status=open"), refetchInterval: 30000 });
