@@ -6,6 +6,8 @@ import { money, img } from "@/lib/store";
 import { Logo } from "@/components/brand";
 import { EmberCard, CommunityCard } from "@/components/admin-extras";
 import { OffDutyCard } from "@/components/admin-offduty";
+import { TrafficCard } from "@/components/admin-traffic";
+import { markOwner } from "@/lib/visits";
 import { OrderParts } from "@/components/order-parts";
 import { useToast } from "@/hooks/use-toast";
 
@@ -27,7 +29,7 @@ export default function Admin() {
   const queryClient = useQueryClient();
   const login = useMutation({
     mutationFn: async () => (await apiRequest("POST", "/api/admin/login", { key: input })).json(),
-    onSuccess: () => setKey(input), onError: () => toast({ title: "Wrong password", variant: "destructive" }),
+    onSuccess: () => { markOwner(); setKey(input); }, onError: () => toast({ title: "Wrong password", variant: "destructive" }),
   });
   const { data, refetch, isFetching } = useQuery<any>({ queryKey: ["admin", key], enabled: !!key, queryFn: () => adminFetch(key, "GET", "/api/admin/overview"), refetchInterval: 30000 });
   const act = useMutation({
@@ -62,6 +64,8 @@ export default function Admin() {
           <div key={l} className={`rounded-xl p-4 ring-1 ${hi && v ? "ring-[#E3B651] bg-[#E3B651]/10" : "ring-white/10 bg-white/[.03]"}`}><div className="text-xs text-white/55">{l}</div><div className="text-xl font-semibold mt-1" data-testid={`stat-${l}`}>{v}</div></div>
         ))}
       </div>
+
+      <TrafficCard adminKey={key} adminFetch={adminFetch} />
 
       <div className="flex gap-2 mt-8 overflow-x-auto">
         {[["paid", "To place"], ["placed", "Placed"], ["shipped", "Shipped"], ["all", "All"]].map(([v, l]) => (
@@ -256,8 +260,8 @@ function SearchVisibility({ adminKey }: { adminKey: string }) {
       <p className={`mt-2 ${issues.length ? "text-amber-400" : "text-emerald-400"}`}>{issues.length ? issues.map((a: any) => `${a.name}: ${a.count}`).join(" · ") : "No page problems found"}</p>
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-5">
         {list("Search and AI bots, visits", d.bots, "None yet")}
-        {list("Shoppers sent by search and AI", d.refs, "None yet")}
-        {list("Where they landed", d.landing, "None yet")}
+        {list("Sent by search and AI only", d.refs, "None yet")}
+        {list("Where those landed", d.landing, "None yet")}
         {list("Searches on your site", d.searches.map((s: any) => [s.none ? `${s.term} (no results ×${s.none})` : s.term, s.n]), "None yet")}
       </div>
       <div className="grid sm:grid-cols-2 gap-3 mt-5">

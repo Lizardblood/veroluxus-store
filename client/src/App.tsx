@@ -13,6 +13,7 @@ import { Guides, GuidePage } from "@/pages/guides";
 import { SupportChat } from "@/components/support-chat";
 import { initPixel, pageView } from "@/lib/pixel";
 import { gtPageView } from "@/lib/groundtruth";
+import { visitPage } from "@/lib/visits";
 
 const Staff = lazy(() => import("@/pages/staff"));
 const Admin = lazy(() => import("@/pages/admin"));
@@ -24,6 +25,7 @@ function AppRouter() {
   const back = useRef(false);
   useEffect(() => { if (!loc.startsWith("/preview/")) initPixel(cfg?.metaPixelId); }, [cfg?.metaPixelId, loc]); // preview links are private
   useEffect(() => { gtPageView(); }, [loc]); // first page and every page change
+  useEffect(() => { visitPage(); }, [loc]); // our own visit totals
   useEffect(() => { const h = () => { back.current = true; }; window.addEventListener("popstate", h); return () => window.removeEventListener("popstate", h); }, []);
   useEffect(() => {
     if (first.current) { first.current = false; return; }

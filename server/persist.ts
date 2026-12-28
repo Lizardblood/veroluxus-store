@@ -40,10 +40,12 @@ const ORDER_COLS = [
 ];
 
 export const durable = () => !!pool;
+export const pgPool = () => pool;
 
 export async function initPersistence() {
   if (!url) { console.warn("[persist] DATABASE_URL not set; orders live only in local SQLite"); return; }
   pool = await connect();
+  pool.on("error", (e) => console.error("[persist] idle connection dropped:", e.message)); // a database restart must not take the site down
   await pool.query(`CREATE TABLE IF NOT EXISTS vx_orders (id INTEGER PRIMARY KEY, number TEXT UNIQUE, data JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT now())`);
   await pool.query(`CREATE TABLE IF NOT EXISTS vx_settings (key TEXT PRIMARY KEY, value TEXT)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS vx_images (id TEXT PRIMARY KEY, data BYTEA NOT NULL)`);
