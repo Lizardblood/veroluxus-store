@@ -35,7 +35,7 @@
 .vx-pin i { width:12px; height:12px; border-radius:50%; background:var(--light); box-shadow:0 0 0 3px rgba(30,10,62,.75); transition:box-shadow .9s ease; } .vx-pin.on i { box-shadow:0 0 0 3px var(--deep),0 0 0 5px var(--light),0 0 0 14px rgba(240,210,120,.22); }
 .vx-count { font-family:Cinzel,serif; color:var(--light); display:flex; align-items:baseline; gap:.7rem; line-height:.9; } .vx-count b { font-weight:600; font-size:clamp(5rem,24vw,11rem); font-variant-numeric:lining-nums; } .vx-count span { font-size:1.125rem; letter-spacing:.06em; }
 .vx-pk .vx-h2 { margin-top:.8rem; } .vx-swap,.vx-count b { animation:vx-in .9s cubic-bezier(.2,.7,.1,1) both; } @keyframes vx-in { from { opacity:0; transform:translate3d(0,14px,0); } }
-.vx-ticks { display:flex; gap:.4rem; margin-top:1rem; padding-right:4rem; } .vx-ticks button { height:44px; flex:1 1 0; display:grid; align-items:center; } .vx-ticks i { height:3px; border-radius:2px; background:rgba(245,240,230,.28); transition:background .8s ease; } .vx-ticks .on i { background:var(--light); }
+.vx-ticks { display:flex; gap:.4rem; margin-top:1rem; padding-right:4rem; } .vx-pk0 .vx-ticks { padding-right:0; } .vx-ticks button { min-height:44px; flex:1 1 0; min-width:0; display:grid; align-content:center; gap:.55rem; text-align:left; } .vx-ticks span { font-size:.8125rem; line-height:1.3; font-weight:600; color:rgba(245,240,230,.88); transition:color .5s ease; text-transform:capitalize; } .vx-ticks u { display:none; } .vx-ticks .on span,.vx-ticks button:hover span { color:var(--light); } .vx-ticks i { height:3px; border-radius:2px; background:rgba(245,240,230,.28); transition:background .8s ease; } .vx-ticks .on i { background:var(--light); }
 .vx-list { margin-top:1.5rem; } .vx-list li { padding:.7rem 0; border-top:1px solid rgba(212,175,55,.35); } .vx-list b { display:block; color:var(--light); }
 .vx-colors .vx-h2 { font-size:clamp(1.25rem,5.4vw,2.7rem); letter-spacing:.01em; }
 
@@ -76,6 +76,7 @@
 
 @media (min-width:640px) { .vx-wrap { padding-inline:1.5rem; } .vx-rail { margin-inline:-1.5rem; padding-inline:1.5rem; } }
 @media (min-width:900px) {
+  .vx-ticks u { display:inline; text-decoration:none; } .vx-ticks span { text-transform:none; } .vx-ticks button { align-content:start; padding-top:.9rem; }
   .vx-home { --pad:max(2.5rem,calc((100vw - 80rem)/2 + 1.5rem)); }
   .vx-copy { right:auto; width:min(41vw,35rem); bottom:auto; top:50%; translate:0 -50%; }
   .vx-scrim,.vx-set .vx-scrim { inset:0 auto 0 0; width:58%; height:auto; background:linear-gradient(to right,#1E0A3E 6%,rgba(30,10,62,.8) 48%,rgba(30,10,62,.3) 78%,rgba(30,10,62,0)); }

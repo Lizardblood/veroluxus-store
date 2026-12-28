@@ -239,9 +239,11 @@ export const tidyTitle = (t: string) => t.replace(/\s*\(([^)]*)\)/g, " ($1)").re
 /** The supplier runs pocket lists together ("6-Pocket Pant 2 side pockets 2 Back pockets"). For display only: links, orders and the API keep the original. */
 const NINE = /^Poplin Women's Jogger Scrub Set - 9 Pockets, Half Sleeves/;
 /** Pocket lines read alike everywhere. On the 9-pocket set the breakdown lives here instead of in its name. Display only. */
+/** Anything the spec line says that the details list doesn't already. */
+const tailNotes = (title: string) => { const said = nameNotes(title).join(" | ").toLowerCase(); return nameTail(title).split(", ").filter((x) => x && !/^style \d|^\d+-pocket top/i.test(x) && !said.includes(x.toLowerCase())).map((x) => x.replace(/^(\d+) (cargo|back|side)$/i, (_, n, k) => `${n} ${k} pocket${+n > 1 ? "s" : ""}`)); };
 export const tidyFeatures = (title: string, f: string[]) => {
   const even = f.map((x) => x.replace(/^(\d+) (Chest|Lower|Side|Back|Cargo|Coin|Front|Inner)( Pockets?)?/i, (m) => m.toLowerCase()));
-  return NINE.test(title) ? ["9 pockets in all", "Top, 3 pockets: 1 chest, 2 lower", "Pants, 6 pockets: 2 side, 2 back, 2 cargo", ...even.filter((x) => !/^\d+ \w+ pockets?$/.test(x))] : cleanName(title) ? [...nameNotes(title), ...even.filter((x) => !nameNotes(title).some((n) => n.toLowerCase() === x.toLowerCase()) && !/^(\d+ \w+ pockets?|full sleeves?|half sleeves?)$/i.test(x))] : even;
+  return NINE.test(title) ? ["9 pockets in all", "Top, 3 pockets: 1 chest, 2 lower", "Pants, 6 pockets: 2 side, 2 back, 2 cargo", ...even.filter((x) => !/^\d+ \w+ pockets?$/.test(x))] : cleanName(title) ? [...nameNotes(title), ...tailNotes(title), ...even.filter((x) => !nameNotes(title).some((n) => n.toLowerCase() === x.toLowerCase()) && !/^(\d+ \w+ pockets?|full sleeves?|half sleeves?)$/i.test(x))] : even;
 };
 export const showTitle = (t: string) => NINE.test(t) ? "Poplin Women's Jogger Scrub Set — 9 Pockets" : cleanName(t) || tidyTitle(t);
 /** The same clean name everywhere people and search engines read it. */

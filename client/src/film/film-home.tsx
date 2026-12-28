@@ -202,6 +202,8 @@ function SetScene({ still, price }: { still: boolean; price: number }) {
   useEffect(() => { wakeUp(root); if (still && list.length) { dyeOnce(true); } }, [list.length, still]);
   const pick = (i: number) => { setAt(i); if (still) return paintStill(i); m.current.picked = { i, p: scrolled(root.current!) }; wakeUp(root); };
   const hold = (i: number) => { if (!root.current) return; m.current.hold = { i, p: scrolled(root.current) }; wakeUp(root); };
+  // All five pockets by name, from the opening frame on. The opening list hands keyboard focus to the running one when it steps aside.
+  const ticks = (opening: boolean) => <div className="vx-ticks" role="group" aria-label="Pockets">{STOPS.map((x, i) => { const [n, kind] = x.what.split(" "); return <button key={x.what} type="button" onClick={(e) => { hold(i); if (opening && !e.detail) setTimeout(() => root.current?.querySelectorAll<HTMLElement>(".vx-pk .vx-ticks button")[i]?.focus({ preventScroll: true }), 900); }} aria-label={x.what} aria-pressed={i === stop} className={i <= stop ? "on" : ""}><i /><span><u>{n} </u>{kind}<u> {x.n > 1 ? "pockets" : "pocket"}</u></span></button>; })}</div>;
   const send = () => { if (!now) return; setShare("busy"); shareShade(now).then(() => setShare(""), () => setShare("err")); };
   const backMarks = <>
     <svg viewBox="0 0 762 2094" className="vx-back-seams" aria-hidden="true"><g transform="translate(-167.588 752.18) scale(.503)">{BACK_SEAMS.map((d) => <path key={d} d={d} className="on" />)}</g></svg>
@@ -242,11 +244,11 @@ function SetScene({ still, price }: { still: boolean; price: number }) {
         <div className="vx-bokeh" aria-hidden="true" />
         {figure(true)}
         <div className="vx-scrim" />
-        <div className="vx-copy vx-pk0"><h2 className="vx-h1 vx-h1-b">Nine pockets. Every one earns its keep.</h2></div>
+        <div className="vx-copy vx-pk0"><h2 className="vx-h1 vx-h1-b">Nine pockets. Every one earns its keep.</h2>{ticks(true)}</div>
         <div className="vx-copy vx-pk">
           <p className="vx-count" aria-hidden="true"><b key={cur.sum}>{cur.sum}</b><span>of nine</span></p>
           <div key={cur.what} className="vx-swap"><h3 className="vx-h2">{cur.what}</h3><p className="vx-lead">{cur.note}</p></div>
-          <div className="vx-ticks" role="group" aria-label="Pockets">{STOPS.map((x, i) => <button key={x.what} type="button" onClick={() => hold(i)} aria-label={x.what} aria-pressed={i === stop} className={i <= stop ? "on" : ""} style={{ flexGrow: x.n }}><i /></button>)}</div>
+          {ticks(false)}
         </div>
         {colors}
       </div>
