@@ -1,16 +1,28 @@
 /** Contact form, verified-buyer reviews and the email list. Nothing here is ever seeded with sample people. */
 import type { Express, Request, Response, NextFunction } from "express";
+import express from "express";
+import crypto from "crypto";
+import sharp from "sharp";
 import { z } from "zod";
+import { saveImage, loadImage } from "./persist";
+import { productData } from "./storefront";
+import { showTitle } from "@shared/seo";
 import { getSetting, setSetting } from "./db";
 import { bumpCatalog } from "./catalog";
 import { getOrderByNumber, sendEmail, cleanEmails, careBcc } from "./orders";
 import { handOff } from "./support";
 
 const load = <T,>(k: string): T[] => { try { return JSON.parse(getSetting(k, "[]")); } catch { return []; } };
-type Review = { id: string; at: string; order: string; productId: number; product: string; name: string; rating: number; text: string; state: "pending" | "published" | "hidden" };
+type Review = { id: string; at: string; order: string; productId: number; product: string; name: string; rating: number; text: string; state: "pending" | "published" | "hidden"; verified?: boolean; media?: Media[] };
+/** Photos and videos customers sent in. Kept beside the Off-Duty photos in the database. */
+type Media = { id: string; kind: "image" | "video"; type: string };
+const VIDEO: Record<string, string> = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+/** Reviews left through an order page are verified by that order; ones the owner adds are verified only when their order number checks out. */
+const isVerified = (r: Review) => r.verified ?? !!r.order;
+const mediaUrl = (m: Media) => (m.kind === "image" ? `/media/${m.id}.jpg` : `/review-video/${m.id}.${VIDEO[m.type]}`);
 type Sub = { email: string; at: string };
 const reviews = () => load<Review>("reviews");
-const pub = (r: Review) => ({ id: r.id, at: r.at.slice(0, 10), product: r.product, productId: r.productId, name: r.name, rating: r.rating, text: r.text });
+const pub = (r: Review) => ({ id: r.id, at: r.at.slice(0, 10), product: r.product, productId: r.productId, name: r.name, rating: r.rating, text: r.text, verified: isVerified(r), media: (r.media || []).map((m) => ({ kind: m.kind, url: mediaUrl(m) })) });
 export const productReviews = (id: number) => reviews().filter((r) => r.state === "published" && r.productId === id).map(pub);
 export const latestReviews = () => reviews().filter((r) => r.state === "published" && r.text).slice(0, 3).map(pub);
 export const reviewedProducts = (order: string) => reviews().filter((r) => r.order === order).map((r) => r.productId);
@@ -61,13 +73,51 @@ export function communityRoutes(app: Express, admin: (q: Request, r: Response, n
     res.json({ ok: true });
   });
 
-  const view = () => ({ reviews: reviews().slice(0, 200), subscribers: load<Sub>("subscribers") });
+  const view = () => ({ reviews: reviews().slice(0, 200).map((r) => ({ ...r, verified: isVerified(r), media: (r.media || []).map((m) => ({ ...m, url: mediaUrl(m) })) })), subscribers: load<Sub>("subscribers") });
   app.get("/api/admin/community", admin, (_q, r) => { r.json(view()); });
   app.post("/api/admin/community", admin, (q, r) => {
     const { review, state, unsubscribe } = q.body || {};
     if (review && ["published", "hidden"].includes(state)) { setSetting("reviews", JSON.stringify(reviews().map((x) => (x.id === review ? { ...x, state } : x)))); bumpCatalog(); }
     if (unsubscribe) setSetting("subscribers", JSON.stringify(load<Sub>("subscribers").filter((s) => s.email !== String(unsubscribe).trim().toLowerCase())));
     r.json(view());
+  });
+  // Reviews customers sent the store directly, as quotes, photos or short videos. They start as pending like any other.
+  const file = express.raw({ type: ["image/*", "video/*"], limit: "60mb" });
+  app.post("/api/admin/review-media", admin, file, async (q, r) => {
+    const type = String(q.headers["content-type"] || "").split(";")[0].toLowerCase(), id = crypto.randomBytes(12).toString("hex");
+    if (!Buffer.isBuffer(q.body) || !q.body.length) return r.status(415).json({ message: "Choose a photo or a video." });
+    try {
+      if (type.startsWith("image/")) {
+        const jpg = await sharp(q.body, { limitInputPixels: 80_000_000 }).rotate().resize(2400, 2400, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#ffffff" }).toColorspace("srgb").jpeg({ quality: 90 }).toBuffer().catch(() => null);
+        if (!jpg) return r.status(422).json({ message: "That photo couldn't be read. Use JPEG, PNG or WebP." });
+        await saveImage(id, jpg); return r.json({ id, kind: "image", type: "image/jpeg" });
+      }
+      const box = q.body.subarray(4, 8).toString("latin1"), webm = q.body.readUInt32BE(0) === 0x1a45dfa3;
+      if (!VIDEO[type] || !(type === "video/webm" ? webm : box === "ftyp" || box === "moov" || box === "wide" || box === "mdat")) return r.status(415).json({ message: "Use an MP4, MOV or WebM video." });
+      await saveImage(id, q.body); r.json({ id, kind: "video", type });
+    } catch (e: any) { console.error("[reviews] media not saved:", e.message); r.status(502).json({ message: "The file couldn't be saved. Try again." }); }
+  });
+  app.post("/api/admin/reviews", admin, (q, r) => {
+    const p = z.object({ productId: z.number(), name: line(60).refine((s) => s.length > 0), rating: z.number().int().min(1).max(5), text: z.string().trim().max(1500).default(""), order: line(20).default(""), real: z.literal(true),
+      media: z.array(z.object({ id: z.string().regex(/^[0-9a-f]{24}$/), kind: z.enum(["image", "video"]), type: z.string().max(40) })).max(4).default([]) }).safeParse(q.body);
+    if (!p.success) return r.status(400).json({ message: "Pick the product, the customer's name and star rating, and confirm it's a real customer's review." });
+    const { real: _, ...d } = p.data, item = productData(d.productId);
+    if (!item) return r.status(404).json({ message: "Product not found." });
+    if (!d.text && !d.media.length) return r.status(400).json({ message: "Add the customer's words, a photo or a video." });
+    const o = d.order ? getOrderByNumber(d.order.toUpperCase()) : null;
+    if (d.order && (!o || ["pending_payment", "cancelled"].includes(o.status) || !o.items.some((i: any) => i.productId === d.productId))) return r.status(400).json({ message: "That order number doesn't include this product. Leave it blank to add the review without the verified badge." });
+    setSetting("reviews", JSON.stringify([{ ...d, id: "R" + Date.now().toString(36).toUpperCase(), at: new Date().toISOString(), order: o?.number || "", product: showTitle(item.title), verified: !!o, state: "pending" } satisfies Review, ...reviews()]));
+    r.json(view());
+  });
+  app.get("/review-video/:file", async (q, r) => {
+    const m = /^([0-9a-f]{24})\.(mp4|webm|mov)$/.exec(String(q.params.file)); const b = m && await loadImage(m[1]).catch(() => null);
+    if (!m || !b) return r.status(404).type("text").send("Not found");
+    const type = m[2] === "webm" ? "video/webm" : "video/mp4", range = /^bytes=(\d*)-(\d*)$/.exec(String(q.headers.range || ""));
+    r.set({ "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
+    if (!range || (!range[1] && !range[2])) return r.send(b);
+    const from = range[1] ? +range[1] : Math.max(0, b.length - +range[2]), to = Math.min(b.length - 1, range[1] && range[2] ? +range[2] : b.length - 1);
+    if (from > to) return r.status(416).set("Content-Range", `bytes */${b.length}`).end();
+    r.status(206).set({ "Content-Range": `bytes ${from}-${to}/${b.length}`, "Content-Length": String(to - from + 1) }).end(b.subarray(from, to + 1));
   });
   app.post("/api/admin/logo-copy", admin, (q, r) => { setSetting("logo_copy", q.body?.on === true ? "1" : ""); bumpCatalog(); r.json({ on: q.body?.on === true }); });
 }

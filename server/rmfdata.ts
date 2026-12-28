@@ -87,7 +87,7 @@ export function buildChoices(productId: number, gpo: Gpo | null, addons: Map<str
         seen.add(label.toLowerCase());
         const av = addVariants.find((x) => norm(String(x.title).split(" - ").pop() || "") === norm(val.v));
         const addCost = av ? Number(av.price) : val.price;
-        values.push({ v: label, ...(val.hex ? { hex: val.hex } : {}), addCost, addPrice: addCost > 0 ? surcharge(addCost) : 0, ...(av && addCost > 0 ? { addon: av.id } : {}) });
+        values.push({ v: label, ...(val.hex ? { hex: val.hex } : {}), addCost, addPrice: addCost > 0 && el.kind !== "Color" ? surcharge(addCost) : 0, ...(av && addCost > 0 ? { addon: av.id } : {}) });
       }
       if (values.length) out.push({ name: el.kind, values });
     }

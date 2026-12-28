@@ -1,6 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
-import { returnsText } from "@shared/offduty";
-import type { Config } from "@/lib/store";
+import { POLICY } from "@shared/offduty";
 import { Link } from "wouter";
 import { useEffect, useState } from "react";
 import { adsOptedOut, setAdsOptOut } from "@/lib/pixel";
@@ -37,9 +35,8 @@ const UL = ({ items }: { items: React.ReactNode[] }) => <ul className="list-disc
 const Contact = () => <>tap <b className="text-white/85">Need help?</b> on any page to chat with us, use our <Link href="/contact" className="underline hover:text-white">contact form</Link>, email <a href={`mailto:${CARE_EMAIL}`} className="underline hover:text-white break-all">{CARE_EMAIL}</a>, or reply to any order email from Veroluxus</>;
 
 export function Returns() {
-  const { data: cfg } = useQuery<Config>({ queryKey: ["/api/config"] });
   return (
-    <Doc path="/returns" testid="page-returns" title="Return & Refund Policy" intro="We want you to love how your scrubs fit and feel. If something isn't right, you can return eligible items within 14 days of delivery.">
+    <Doc path="/returns" testid="page-returns" title="Return & Refund Policy" date="December 28, 2026" intro="We want you to love how your scrubs fit and feel. If something isn't right, you can return eligible scrubs within 14 days of delivery. Printed Off-Duty hoodies, crewnecks and tees have their own promise, in section 9.">
       <div className="rounded-2xl ring-1 ring-[#D4AF37]/30 bg-[#D4AF37]/[0.05] p-5 grid sm:grid-cols-3 gap-4 text-[13px]">
         <div><div className="text-[#F0D278] font-semibold">14 days</div>from the delivery date to request a return</div>
         <div><div className="text-[#F0D278] font-semibold">Unworn & unwashed</div>with original tags and packaging</div>
@@ -73,9 +70,12 @@ export function Returns() {
       <S h="8. Lost or late packages">
         <p>If tracking shows delivered but you can't find your package, check with neighbors and your building's mail area, then contact us within 7 days. We'll open a claim with the carrier. We're responsible for packages until the carrier marks them delivered to the address you provided. Please double-check your address at checkout; we can't be responsible for orders shipped to an address you entered incorrectly.</p>
       </S>
-      {cfg?.offDuty && <S h="9. Off-Duty hoodies, crewnecks and tees">
-        <p>{returnsText(cfg.offDuty.returns)} This section replaces sections 1 to 6 for Off-Duty items.</p>
-      </S>}
+      <S h="9. Off-Duty hoodies, crewnecks and tees">
+        <p data-testid="text-policy-offduty"><b className="text-white">{POLICY.promise.h}</b> {POLICY.promise.p}</p>
+        <p><b className="text-white">{POLICY.size.h}</b> {POLICY.size.p}</p>
+        <p>{POLICY.why}</p>
+        <p>To start, {<Contact />} with your order number. For a defect, a misprint or the wrong item, add a photo. This section replaces sections 1 to 6 for Off-Duty items.</p>
+      </S>
       <S h="10. Chargebacks">
         <p>Please contact us first. We resolve almost every issue faster than a bank dispute. If you file a chargeback for an order, the items must be returned under this policy, and we may share your order, delivery and communication records with the payment processor.</p>
       </S>

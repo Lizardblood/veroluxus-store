@@ -55,7 +55,7 @@ export function priceCart(items: { productId: number; variantId: number; qty: nu
       const val = c.values.find((x: any) => x.v === pick);
       if (!val) throw new Error(`Please choose a ${c.name.toLowerCase()} for ${p.title}.`);
       attrs[c.name] = val.v;
-      addPrice += val.addPrice; addCost += val.addCost;
+      addPrice += c.name === "Color" ? 0 : val.addPrice; addCost += val.addCost;
       if (val.addon) addons.push({ id: val.addon, qty }); else if (val.addCost > 0) manualUpcharge = true;
     }
     const vt = v.options.filter((x: string) => x !== "Default Title").join(" / ");
@@ -148,7 +148,7 @@ export async function onPaid(id: number, sendEmails = true) {
   return o;
 }
 
-export const POLICY_VERSION = "2026-12-21";
+export const POLICY_VERSION = "2026-12-28";
 /** Where customer replies go (orders@ cannot receive mail): SUPPORT_EMAIL, else the first OWNER_EMAIL address. */
 export const supportReplyTo = () => Array.from(new Set([cleanEmails(process.env.SUPPORT_EMAIL)[0] || cleanEmails(process.env.OWNER_EMAIL)[0], CARE_EMAIL].filter(Boolean)));
 /** Hidden extra copy for the customer-care inbox, unless it already receives the message. */
@@ -214,8 +214,8 @@ export async function notify(kind: string, o: any) {
     const tl = o.items.filter(isTap), scrubs = tl.length < o.items.length;
     const when = !tl.length ? "We're preparing it now and will email tracking once it ships (usually 3–7 business days)."
       : `We're preparing it now and will email tracking as each package ships.\n${Array.from(new Set<string>(tl.map((l: any) => l.delivery))).map((d) => `\n${tl.filter((l: any) => l.delivery === d).map((l: any) => l.title).join(", ")}: ${d[0].toLowerCase() + d.slice(1)}.`).join("")}${scrubs ? "\nScrubs: usually ship in 3–7 business days." : ""}`;
-    const std = `Unworn items can be returned within 14 days of delivery: ${SITE}/returns`;
-    const ret = !tl.length ? std : `${returnsText(tl[0].returnRule)}${scrubs ? `\n\nFor scrubs: u${std.slice(1)}` : `\n\nFull policy: ${SITE}/returns`}`;
+    const std = `Unworn scrubs can be returned within 14 days of delivery: ${SITE}/returns`;
+    const ret = !tl.length ? std : `${returnsText}${scrubs ? `\n\n${std}` : `\n\nFull policy: ${SITE}/returns`}`;
     text = `Hi ${o.name.split(" ")[0]},\n\nThanks for your order. ${when}\n\n${lines}\nTotal ${money(o.total)}\n\nTrack anytime with order number ${o.number} and this email at ${SITE}/track\n\nQuestions? Reply to this email or chat with us on our site. ${ret}`;
   } else if (kind === "customer_shipped") {
     subject = `${STORE_NAME}: ${o.shipment?.partial ? "part of " : ""}order ${o.number} has shipped`;

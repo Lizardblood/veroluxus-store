@@ -1,3 +1,4 @@
+import { cleanName, nameNotes } from "./names";
 /** Shared by the browser app and the server renderer: size wording, page addresses, collections and page metadata.
  *  Everything here is customer-facing. Never mention suppliers, costs or logo pricing. */
 export const SITE_NAME = "Veroluxus Scrubs";
@@ -239,12 +240,11 @@ const NINE = /^Poplin Women's Jogger Scrub Set - 9 Pockets, Half Sleeves/;
 /** Pocket lines read alike everywhere. On the 9-pocket set the breakdown lives here instead of in its name. Display only. */
 export const tidyFeatures = (title: string, f: string[]) => {
   const even = f.map((x) => x.replace(/^(\d+) (Chest|Lower|Side|Back|Cargo|Coin|Front|Inner)( Pockets?)?/i, (m) => m.toLowerCase()));
-  return NINE.test(title) ? ["9 pockets in all", "Top, 3 pockets: 1 chest, 2 lower", "Pants, 6 pockets: 2 side, 2 back, 2 cargo", ...even.filter((x) => !/^\d+ \w+ pockets?$/.test(x))] : even;
+  return NINE.test(title) ? ["9 pockets in all", "Top, 3 pockets: 1 chest, 2 lower", "Pants, 6 pockets: 2 side, 2 back, 2 cargo", ...even.filter((x) => !/^\d+ \w+ pockets?$/.test(x))] : cleanName(title) ? [...nameNotes(title), ...even.filter((x) => !nameNotes(title).some((n) => n.toLowerCase() === x.toLowerCase()) && !/^(\d+ \w+ pockets?|full sleeves?|half sleeves?)$/i.test(x))] : even;
 };
-export const showTitle = (t: string) => NINE.test(t) ? "Poplin Women's Jogger Scrub Set — 9 Pockets" : tidyTitle(t).replace(/\){2,}$/, ")").replace(/(\bpants?)\s+((?:\d (?:side|back|cargo|coin|cell phone)(?: pockets?)?(?:,| and| &)?\s*){2,})/i, (_, pant: string, list: string) => `${pant}: ${[...list.matchAll(/(\d) (side|back|cargo|coin|cell phone)/gi)].map((m) => `${m[1]} ${m[2].toLowerCase()}`).join(", ")} pocket${/1 (?:side|back|cargo|coin|cell phone)(?: pockets?)?[,&\s]*$/i.test(list) ? "" : "s"}${/\s$/.test(list) ? ", " : ""}`);
-/** Many styles differ only in the pocket details at the end, so the title keeps them. */
-/** Same as tidyTitle, but the featured set uses its clean name everywhere people and search engines read it. */
-export const plainTitle = (t: string) => (NINE.test(t) ? showTitle(t) : tidyTitle(t));
+export const showTitle = (t: string) => NINE.test(t) ? "Poplin Women's Jogger Scrub Set — 9 Pockets" : cleanName(t) || tidyTitle(t);
+/** The same clean name everywhere people and search engines read it. */
+export const plainTitle = showTitle;
 const searchTitle = (raw: string) => { const t = plainTitle(raw); return t.length <= 120 ? t : cut(t.replace(/\s*\(\s*/g, ", ").replace(/\s*\)/g, ""), 120); };
 export function productMeta(p: P): Meta {
   const sizes = p.choices?.find((c) => c.name === "Size")?.values.map((v) => v.v) || [];

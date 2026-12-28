@@ -40,14 +40,14 @@ function useScene(ref: RefObject<HTMLElement | null>, off: boolean, paint: (p: n
   }, [off]);
 }
 const wakeUp = (r: RefObject<HTMLElement | null>) => r.current?.dispatchEvent(new Event("vx:wake"));
-/** Scrolls to a moment inside a pinned scene. */
-const goTo = (el: HTMLElement | null, p: number) => { if (el) window.scrollTo({ top: el.getBoundingClientRect().top + scrollY + p * (el.offsetHeight - el.firstElementChild!.clientHeight) - (el.firstElementChild as HTMLElement).offsetTop, behavior: "smooth" }); };
+/** Where the page itself stands inside a pinned scene, 0 to 1. */
+const scrolled = (el: HTMLElement) => clamp(-el.getBoundingClientRect().top / Math.max(1, el.offsetHeight - el.firstElementChild!.clientHeight));
 /** True once a section is close, so its photos are never fetched by someone who doesn't scroll. */
 function useNear(ref: RefObject<HTMLElement | null>, margin = "1200px 0px") { const [near, set] = useState(false); useEffect(() => { if (!ref.current) return; const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { set(true); o.disconnect(); } }, { rootMargin: margin }); o.observe(ref.current); return () => o.disconnect(); }, []); return near; }
 
 // ---------------- The hero: her, and the VL cast in gold ----------------
 const frames = (wide: boolean) => (wide ? 20 : 25), WIDE = "(min-aspect-ratio: 1/1)";
-const plate = (wide: boolean, i: number, hd = false, ext = "avif") => `/film/gold/${wide ? "l" : "p"}${String(i).padStart(2, "0")}${hd ? "h" : ""}.${ext}`;
+const plate = (wide: boolean, i: number, hd = false, ext = "avif") => `/film/gold/${wide ? "l" : "p"}${String(i).padStart(2, "0")}${hd ? "h" : ""}.${ext}?v=4`;
 /** A still from the gold scene. Tall screens get up to 1440 x 2560, wide ones up to 2560 x 1440, so it is never stretched. `at` is [tall, wide]. */
 function Plate({ at, lazy, className = "" }: { at: [number, number]; lazy?: boolean; className?: string }) {
   const set = (w: boolean, ext: string) => `${plate(w, at[w ? 1 : 0], false, ext)} ${w ? 1920 : 1080}w, ${plate(w, at[w ? 1 : 0], true, ext)} ${w ? 2560 : 1440}w`;
@@ -159,7 +159,7 @@ function Shades({ list, at, pick, strip }: { list: Shade[]; at: number; pick: (i
 function SetScene({ still, price }: { still: boolean; price: number }) {
   const root = useRef<HTMLElement>(null), canvas = useRef<HTMLCanvasElement>(null), strip = useRef<HTMLDivElement>(null), near = useNear(root);
   const [at, setAt] = useState(24), [stop, setStop] = useState(-1), [share, setShare] = useState<"" | "busy" | "err">("");
-  const m = useRef({ p: 0, dial: -1, picked: null as null | { i: number; p: number }, dye: null as Awaited<ReturnType<typeof dyer>> | null, asked: false, idx: 24, stop: -1, turn: null as Turner | null, noTurn: false, turning: false }), spin = useRef<HTMLCanvasElement>(null);
+  const m = useRef({ p: 0, dial: -1, picked: null as null | { i: number; p: number }, dye: null as Awaited<ReturnType<typeof dyer>> | null, asked: false, idx: 24, stop: -1, hold: null as null | { i: number; p: number }, off: 0, turn: null as Turner | null, noTurn: false, turning: false }), spin = useRef<HTMLCanvasElement>(null);
   const { data } = useQuery<any>({ queryKey: ["/api/products", String(SET)], enabled: near });
   const list: Shade[] = data?.choices?.find((c: any) => c.name === "Color")?.values || [];
   const now = list[Math.min(at, list.length - 1)], cost = (data?.price ?? price) + (now?.addPrice || 0);
@@ -167,8 +167,13 @@ function SetScene({ still, price }: { still: boolean; price: number }) {
   const turnOnce = () => { const s = m.current; if (s.turning || !spin.current) return; s.turning = true; const c = spin.current, flat = () => { s.turn = null; s.noTurn = true; wakeUp(root); }; c.addEventListener("webglcontextlost", flat); import("./turn").then((x) => x.turner(c)).then((t) => { s.turn = t; wakeUp(root); }).catch(flat); };
   const paintStill = (i: number) => { const c = list[i]; if (c && m.current.dye) { m.current.dye.paint(rgb(c.hex)); canvas.current?.classList.add("on"); } };
 
-  useScene(root, still, (p, wide, el) => {
-    const s = m.current, stage = el.firstElementChild as HTMLElement, W = stage.clientWidth, H = stage.clientHeight, q = (x: string) => el.querySelector<HTMLElement>(x); s.p = p;
+  useScene(root, still, (page, wide, el) => {
+    const s = m.current, real = scrolled(el);
+    // A tapped pocket plays in place: the scene moves to it while the page stays put, and scrolling on hands it back.
+    if (s.hold && Math.abs(real - s.hold.p) > .012) s.hold = null;
+    const lead = s.hold ? (s.hold.i === 4 && !s.turn && !s.noTurn ? .465 : mid(s.hold.i)) - page : 0;
+    s.off += (lead - s.off) * .09; if (Math.abs(lead - s.off) < .0008) s.off = lead;
+    const p = page + s.off, stage = el.firstElementChild as HTMLElement, W = stage.clientWidth, H = stage.clientHeight, q = (x: string) => el.querySelector<HTMLElement>(x); s.p = p;
     // Camera: she stands full length, we move in pocket by pocket, then step back for color.
     const h0 = H * (wide ? 1.14 : 1.02), w0 = h0 * SET_W / SET_H, ax = wide ? .67 : .5, home: [number, number, number] = [1, .52, wide ? .43 : .34];
     let cam = [...home] as number[], y0 = wide ? .5 : .36; const cams = [...STOPS.map((x, i) => (i === 4 ? [x.cam[0], x.cam[1], wide ? .592 : x.cam[2]] : x.cam)), home];
@@ -177,25 +182,26 @@ function SetScene({ still, price }: { still: boolean; price: number }) {
     const fig = q(".vx-figure")!;
     fig.style.width = w0 * 1.5 + "px"; fig.style.transform = `translate3d(${(ax * W - cam[1] * w0 * z).toFixed(1)}px,${(y0 * H - cam[2] * h0 * z).toFixed(1)}px,0) scale(${(z / 1.5).toFixed(4)})`; fig.style.setProperty("--z", (1.5 / z).toFixed(4)); fig.style.opacity = "1";
     q(".vx-bokeh")!.style.transform = `translate3d(${(-(cam[1] - .5) * 60).toFixed(1)}px,${((.4 - cam[2]) * 160).toFixed(1)}px,0) scale(1.15)`;
-    const k = p < FROM ? -1 : p < COLOR - .03 ? (p < .51 ? Math.min(3, Math.floor((p - FROM) / STEP)) : 4) : 5; if (k !== s.stop) { s.stop = k; setStop(k); }
+    const k = s.hold ? s.hold.i : p < FROM ? -1 : p < COLOR - .03 ? (p < .51 ? Math.min(3, Math.floor((p - FROM) / STEP)) : 4) : 5; if (k !== s.stop) { s.stop = k; setStop(k); }
     show(q(".vx-pk"), wind(p, FROM - .01, FROM + .035) * (1 - wind(p, COLOR - .05, COLOR - .01))); show(q(".vx-pk0"), 1 - wind(p, FROM - .04, FROM), -30 * wind(p, FROM - .05, FROM)); show(q(".vx-colors"), wind(p, COLOR - .02, COLOR + .04), 34 * (1 - wind(p, COLOR - .02, COLOR + .05)));
     // For the last two she turns all the way round, and comes back to face us for the colors.
-    const deg = 180 * wind(p, .47, .56) + 180 * wind(p, .6, .665), away = deg > .2 && deg < 359.8 && !!s.turn; if (p > .2) turnOnce();
+    const deg = 180 * wind(p, .47, .56) + 180 * wind(p, .6, .665), away = deg > .2 && deg < 359.8 && !!s.turn; if (p > .2 || s.hold) turnOnce();
     if (away) s.turn!.paint(deg, (w0 * z * Math.min(devicePixelRatio || 1, 3)) / SET_W); fig.classList.toggle("away", away); fig.classList.toggle("flat", !!s.noTurn && deg > 90 && deg < 270);
     if (s.noTurn) fig.style.setProperty("--turn", `${deg > 90 && deg < 270 ? deg - 180 : deg}deg`); fig.classList.toggle("back", deg > 168 && deg < 192 && (away || !!s.noTurn));
     // Thirty-six colors, tied to the scroll. A tap holds one until you scroll on.
-    const n = list.length; if (p > .3) dyeOnce(); if (!n) return;
-    if (s.picked && Math.abs(p - s.picked.p) > .012) s.picked = null;
+    const n = list.length; if (p > .3) dyeOnce(); if (!n) return s.off !== lead;
+    if (s.picked && Math.abs(real - s.picked.p) > .012) s.picked = null;
     const run = clamp((p - COLOR - .04) / (.96 - COLOR)), want = s.picked ? s.picked.i + (s.picked.i < 24 ? n : 0) : 24 + Math.round(run * (n - 1)); // always comes to rest on one whole color
     s.dial = s.dial < 0 ? want : s.dial + (want - s.dial) * .12; if (Math.abs(want - s.dial) < .002) s.dial = want;
     const i = Math.floor(s.dial + 1e-6), f = s.dial - i, A = list[i % n], B = list[(i + 1) % n];
     if (s.dye) { if (p > COLOR - .06) s.dye.paint(rgb(A.hex), rgb(B.hex), clamp((f - .25) / .5)); canvas.current!.classList.toggle("on", p > COLOR); }
     const c = Math.round(s.dial) % n; if (c !== s.idx) { s.idx = c; setAt(c); }
     strip.current?.style.setProperty("--pos", (n + s.dial % n).toFixed(3));
-    return s.dial !== want;
+    return s.dial !== want || s.off !== lead;
   });
   useEffect(() => { wakeUp(root); if (still && list.length) { dyeOnce(true); } }, [list.length, still]);
-  const pick = (i: number) => { setAt(i); if (still) return paintStill(i); m.current.picked = { i, p: m.current.p }; wakeUp(root); };
+  const pick = (i: number) => { setAt(i); if (still) return paintStill(i); m.current.picked = { i, p: scrolled(root.current!) }; wakeUp(root); };
+  const hold = (i: number) => { if (!root.current) return; m.current.hold = { i, p: scrolled(root.current) }; wakeUp(root); };
   const send = () => { if (!now) return; setShare("busy"); shareShade(now).then(() => setShare(""), () => setShare("err")); };
   const backMarks = <>
     <svg viewBox="0 0 762 2094" className="vx-back-seams" aria-hidden="true"><g transform="translate(-167.588 752.18) scale(.503)">{BACK_SEAMS.map((d) => <path key={d} d={d} className="on" />)}</g></svg>
@@ -203,12 +209,12 @@ function SetScene({ still, price }: { still: boolean; price: number }) {
   </>;
   const figure = (withDye: boolean) => (
     <div className="vx-figure">
-      {near ? <img src="/film/set/real.webp" width={SET_W} height={SET_H} alt="Nurse wearing the Women's 9-Pocket Poplin Jogger Scrub Set, one hand in the lower pocket" /> : null}
-      {!still && near && <><img src="/film/set/back.webp" width={980} height={2360} alt="" className="vx-behind" /><canvas ref={spin} className="vx-spin" aria-hidden="true" /></>}
+      {near ? <img src="/film/set/real.webp?v=4" width={SET_W} height={SET_H} alt="Nurse wearing the Women's 9-Pocket Poplin Jogger Scrub Set, one hand in the lower pocket" /> : null}
+      {!still && near && <><img src="/film/set/back.webp?v=4" width={980} height={2360} alt="" className="vx-behind" /><canvas ref={spin} className="vx-spin" aria-hidden="true" /></>}
       {withDye && <canvas ref={canvas} width={SET_W} height={SET_H} aria-hidden="true" />}
       <svg viewBox="0 0 508 1396" aria-hidden="true">{STOPS.map((x, i) => x.seams.map((d) => <path key={d} d={d} className={still || i === stop ? "on" : ""} />))}</svg>
       {!still && backMarks}
-      {!still && STOPS.map((x, i) => x.pins.map(([px, py]) => <button key={px + "-" + py} type="button" tabIndex={-1} className={`vx-pin ${i === stop ? "on" : ""} ${stop > 4 ? "off" : ""}`} style={{ left: `${px / 5.08}%`, top: `${py / 13.96}%` }} onClick={() => goTo(root.current, mid(i))} aria-label={x.what}><i /></button>))}
+      {!still && STOPS.map((x, i) => x.pins.map(([px, py]) => <button key={px + "-" + py} type="button" tabIndex={-1} className={`vx-pin ${i === stop ? "on" : ""} ${stop > 4 ? "off" : ""}`} style={{ left: `${px / 5.08}%`, top: `${py / 13.96}%` }} onClick={() => hold(i)} aria-label={x.what}><i /></button>))}
     </div>
   );
   const cur = STOPS[clamp(stop, 0, 4)];
@@ -218,7 +224,7 @@ function SetScene({ still, price }: { still: boolean; price: number }) {
       <p className="vx-shade-name" aria-live={still ? "polite" : "off"}>{now?.v || "Purple"}</p>
       <div className="vx-dial-slot">{list.length > 0 && <Shades list={list} at={at} pick={pick} strip={still ? undefined : strip} />}</div>
       <div className="vx-row flex items-center gap-3 mt-4">
-        <Link href={SET_LINK} className={cta} data-testid="button-shop-color">Shop the set · {money(cost)} <ArrowRight size={17} /></Link>
+        <Link href={now ? `${SET_LINK}?color=${encodeURIComponent(now.v)}` : SET_LINK} className={cta} data-testid="button-shop-color">Shop the set · {money(cost)} <ArrowRight size={17} /></Link>
         <button type="button" onClick={send} disabled={!now || share === "busy"} className={quiet} data-testid="button-share-color"><Share2 size={16} />{share === "busy" ? "Making it" : <span>Share<span className="max-[899px]:sr-only"> my color</span></span>}</button>
       </div>
       <p className="vx-note">{share === "err" ? "That didn't save. Try once more." : "Color is a digital preview on one photo; fabric may differ slightly. 2X and up cost more."}</p>
@@ -226,7 +232,7 @@ function SetScene({ still, price }: { still: boolean; price: number }) {
   );
   if (still) return (
     <section ref={root} className="vx-still" data-testid="section-shift">
-      <div className="vx-pair"><div className="vx-both">{figure(false)}<div className="vx-backshot">{near && <img src="/film/set/back.webp" width={980} height={2360} alt="The back of the same jogger, showing two back pockets" />}<svg viewBox="700 80 980 2360" aria-hidden="true">{BACK_SEAMS.map((d) => <path key={d} d={d} />)}</svg></div></div><div><h2 className="vx-h2">Nine pockets. Every one earns its keep.</h2><ol className="vx-list">{STOPS.map((x) => <li key={x.what}><b>{x.what}</b><span>{x.note}</span></li>)}</ol></div></div>
+      <div className="vx-pair"><div className="vx-both">{figure(false)}<div className="vx-backshot">{near && <img src="/film/set/back.webp?v=4" width={980} height={2360} alt="The back of the same jogger, showing two back pockets" />}<svg viewBox="700 80 980 2360" aria-hidden="true">{BACK_SEAMS.map((d) => <path key={d} d={d} />)}</svg></div></div><div><h2 className="vx-h2">Nine pockets. Every one earns its keep.</h2><ol className="vx-list">{STOPS.map((x) => <li key={x.what}><b>{x.what}</b><span>{x.note}</span></li>)}</ol></div></div>
       <div className="vx-pair">{figure(true)}{colors}</div>
     </section>
   );
@@ -240,7 +246,7 @@ function SetScene({ still, price }: { still: boolean; price: number }) {
         <div className="vx-copy vx-pk">
           <p className="vx-count" aria-hidden="true"><b key={cur.sum}>{cur.sum}</b><span>of nine</span></p>
           <div key={cur.what} className="vx-swap"><h3 className="vx-h2">{cur.what}</h3><p className="vx-lead">{cur.note}</p></div>
-          <div className="vx-ticks" role="group" aria-label="Pockets">{STOPS.map((x, i) => <button key={x.what} type="button" onClick={() => goTo(root.current, mid(i))} aria-label={x.what} aria-pressed={i === stop} className={i <= stop ? "on" : ""} style={{ flexGrow: x.n }}><i /></button>)}</div>
+          <div className="vx-ticks" role="group" aria-label="Pockets">{STOPS.map((x, i) => <button key={x.what} type="button" onClick={() => hold(i)} aria-label={x.what} aria-pressed={i === stop} className={i <= stop ? "on" : ""} style={{ flexGrow: x.n }}><i /></button>)}</div>
         </div>
         {colors}
       </div>

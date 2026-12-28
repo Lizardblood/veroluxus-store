@@ -1,22 +1,25 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Star } from "lucide-react";
+import { BadgeCheck, Star } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
-export type Review = { id: string; at: string; product: string; productId: number; name: string; rating: number; text: string };
+export type Review = { id: string; at: string; product: string; productId: number; name: string; rating: number; text: string; verified?: boolean; media?: { kind: "image" | "video"; url: string }[] };
 const Stars = ({ n, size = 15 }: { n: number; size?: number }) => <span className="inline-flex gap-0.5" role="img" aria-label={`${n} out of 5 stars`}>{[1, 2, 3, 4, 5].map((i) => <Star key={i} size={size} className={i <= Math.round(n) ? "fill-[#D4AF37] text-[#D4AF37]" : "text-white/25"} />)}</span>;
 
-/** Real reviews from delivered orders. Renders nothing until one is published. */
+/** Real reviews: from delivered orders, or sent to the store and added by the owner. Renders nothing until one is published. */
 export function Reviews({ list, title = "Customer reviews", showProduct }: { list?: Review[]; title?: string; showProduct?: boolean }) {
   if (!list?.length) return null;
   const avg = list.reduce((s, r) => s + r.rating, 0) / list.length;
   return (
     <section className="pt-20" data-testid="section-reviews">
       <h2 className="font-display text-xl sm:text-2xl gold-text">{title}</h2>
-      {!showProduct && <p className="flex items-center gap-2 mt-3 text-sm text-white/70"><Stars n={avg} /> {avg.toFixed(1)} from {list.length} verified {list.length === 1 ? "buyer" : "buyers"}</p>}
+      {!showProduct && <p className="flex items-center gap-2 mt-3 text-sm text-white/70"><Stars n={avg} /> {avg.toFixed(1)} out of 5, from {list.length} {list.length === 1 ? "review" : "reviews"}</p>}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-x-8 gap-y-8 mt-7">
         {list.slice(0, 12).map((r) => (
-          <figure key={r.id} className="border-t border-white/10 pt-5"><Stars n={r.rating} />{r.text && <blockquote className="text-[15px] text-white/85 leading-relaxed mt-3 break-words">{r.text}</blockquote>}<figcaption className="text-xs text-white/50 mt-3">{r.name}, verified buyer{showProduct ? ` · ${r.product}` : ""}</figcaption></figure>
+          <figure key={r.id} className="border-t border-white/10 pt-5"><Stars n={r.rating} />{r.text && <blockquote className="text-[15px] text-white/85 leading-relaxed mt-3 break-words">{r.text}</blockquote>}{!!r.media?.length && <div className="flex flex-wrap gap-3 mt-4">{r.media.map((m) => m.kind === "video"
+            ? <video key={m.url} src={`${m.url}#t=0.1`} controls playsInline preload="metadata" className="w-full max-h-[460px] rounded-xl bg-black" aria-label={`Video review from ${r.name}`} />
+            : <a key={m.url} href={m.url} target="_blank" rel="noopener noreferrer"><img src={`${m.url}?width=640`} alt={`Photo from ${r.name}`} loading="lazy" className="h-40 w-auto max-w-full rounded-xl object-cover" /></a>)}</div>}
+            <figcaption className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/60 mt-3"><span className="text-white/85 font-semibold">{r.name}</span>{r.verified && <span className="inline-flex items-center gap-1 text-[#F0D278]"><BadgeCheck size={14} />Verified buyer</span>}{showProduct ? <span>{r.product}</span> : null}</figcaption></figure>
         ))}
       </div>
     </section>

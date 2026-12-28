@@ -90,7 +90,7 @@ export function productData(id: number) {
 export function shapeProduct(p: any) {
   const variants = JSON.parse(p.variants).map(({ cost, rawTitle, sku, ...v }: any) => v);
   const related = (sqlite.prepare("SELECT * FROM products WHERE category=? AND id<>? AND available=1 ORDER BY (fabric=?) DESC, (audience=?) DESC, COALESCE(rmf_rank,999), id LIMIT 4").all(p.category, p.id, p.fabric, p.audience) as any[]).map(card);
-  const choices = JSON.parse(p.choices || "[]").map((c: any) => ({ name: c.name, values: c.values.map(({ v, hex, addPrice }: any) => ({ v, hex, addPrice })) }));
+  const choices = JSON.parse(p.choices || "[]").map((c: any) => ({ name: c.name, values: c.values.map(({ v, hex, addPrice }: any) => ({ v, hex, addPrice: c.name === "Color" ? 0 : addPrice })) }));
   const range = sizeRange((choices.find((c: any) => c.name === "Size")?.values || []).map((v: any) => v.v));
   const d = p.details ? JSON.parse(p.details) : null;
   const colors = choices.find((c: any) => c.name === "Color")?.values.length || 0;

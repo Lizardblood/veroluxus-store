@@ -7,7 +7,7 @@ import { sqlite, getSetting, setSetting } from "./db";
 import { afterLiveSync, catalogVersion, logoPlacements } from "./catalog";
 import { configData, filterSql, productData, verification } from "./storefront";
 import { resolvePage } from "./pages";
-import { COLLECTIONS, SITE_NAME, SITE_ORIGIN, STATIC_META, HOME_META, productMeta, productPath, shopMeta, sizeName, tidyTitle } from "@shared/seo";
+import { COLLECTIONS, SITE_NAME, SITE_ORIGIN, STATIC_META, HOME_META, productMeta, productPath, shopMeta, sizeName, plainTitle } from "@shared/seo";
 import { GUIDES, guideMeta } from "@shared/guides";
 import { offDutyLive, offDutySold, offDutyReturns } from "./offduty";
 import { OFF_DUTY, returnsText } from "@shared/offduty";
@@ -21,7 +21,7 @@ const load = <T,>(k: string, d: T): T => { try { return JSON.parse(getSetting(k,
 // ---------- Every page we want found ----------
 type Entry = { path: string; hash: string; images?: string[]; title: string; description: string; kind: "page" | "collection" | "guide" | "product"; text: number };
 let memo: { v: number; list: Entry[] } | null = null;
-const PAGE_REV = "2"; // raise when page copy or layout changes in a way search engines should re-read
+const PAGE_REV = "3"; // raise when page copy or layout changes in a way search engines should re-read
 export function entries(): Entry[] {
   if (memo?.v === catalogVersion) return memo.list;
   const list: Entry[] = [];
@@ -186,7 +186,7 @@ function llms() {
   const c = configData();
   const n = (sqlite.prepare("SELECT COUNT(*) c FROM products WHERE available=1").get() as any).c;
   return `# ${SITE_NAME}\n\n> US online store for medical scrubs, scrub sets, lab coats, scrub jackets, patient gowns and barber wear. ${n} styles, most in sizes XXS to 14X.\n\n` +
-    `- Shipping: United States only. $${c.shippingFee.toFixed(2)}, free on orders over $${c.freeShipOver}.\n- Returns: within 14 days of delivery, unworn with tags. Sizes 4X and up are made to order and final sale.${offDutySold() ? ` ${returnsText(offDutyReturns())}` : ""}\n- Prices are in US dollars. Products are general workwear, not certified protective equipment.\n\n` +
+    `- Shipping: United States only. $${c.shippingFee.toFixed(2)}, free on orders over $${c.freeShipOver}.\n- Returns: within 14 days of delivery, unworn with tags. Sizes 4X and up are made to order and final sale.${offDutySold() ? ` Off-Duty printed pieces: ${returnsText}` : ""}\n- Prices are in US dollars. Products are general workwear, not certified protective equipment.\n\n` +
     `## Collections\n\n${COLLECTIONS.filter((k) => k.slug !== "off-duty" || offDutyLive()).map((k) => `- [${k.h1}](${SITE_ORIGIN}/collections/${k.slug}): ${k.description}`).join("\n")}\n\n## Guides\n\n${GUIDES.map((g) => `- [${g.h1}](${SITE_ORIGIN}/guides/${g.slug}): ${g.answer}`).join("\n")}\n\n` +
     `## Policies\n\n- [Shipping and sizing](${SITE_ORIGIN}/policies)\n- [Returns](${SITE_ORIGIN}/returns)\n\n## Data\n\n- [Sitemap](${SITE_ORIGIN}/sitemap.xml)\n- [Product feed](${SITE_ORIGIN}/feeds/google.xml)\n`;
 }
@@ -199,7 +199,7 @@ function feed() {
     const intro = p.details?.intro?.join(" ");
     const desc = [intro || p.body, intro ? p.details?.features?.join(". ") : ""].filter(Boolean).join(" ").slice(0, 4500) || productMeta(p).description;
     const t = (k: string, val: string | number) => `<g:${k}>${x(String(val))}</g:${k}>`;
-    return `<item>${t("id", p.id)}<title>${x(tidyTitle(p.title).slice(0, 150))}</title><description>${x(desc)}</description><link>${x(SITE_ORIGIN + productPath(p))}</link>${t("image_link", p.images[0])}${p.images.slice(1, 8).map((i) => t("additional_image_link", i)).join("")}` +
+    return `<item>${t("id", p.id)}<title>${x(plainTitle(p.title).slice(0, 150))}</title><description>${x(desc)}</description><link>${x(SITE_ORIGIN + productPath(p))}</link>${t("image_link", p.images[0])}${p.images.slice(1, 8).map((i) => t("additional_image_link", i)).join("")}` +
       `${t("availability", "in_stock")}${t("price", `${p.price.toFixed(2)} USD`)}${t("condition", "new")}${t("identifier_exists", "no")}${logoPlacements(p.category).length || p.category === OFF_DUTY ? t("brand", "Veroluxus") : ""}${t("google_product_category", GCAT(p))}${t("product_type", p.category)}` +
       `${t("age_group", p.audience === "Kids" ? "kids" : "adult")}${t("gender", p.audience === "Women" ? "female" : "unisex")}${colors.length ? t("color", colors.slice(0, 3).join("/")) : p.fabric === "Printed" ? t("color", "Multicolor") : ""}${sizes.length ? t("size", sizes.length > 1 ? `${sizes[0]}-${sizes[sizes.length - 1]}`.slice(0, 100) : sizes[0].slice(0, 100)) : ""}` +
       `<g:shipping>${t("country", "US")}${t("price", `${(p.price >= c.freeShipOver ? 0 : c.shippingFee).toFixed(2)} USD`)}</g:shipping></item>`;

@@ -27,6 +27,9 @@ Real page addresses. Public pages are drawn on the server (`server/pages.ts`) an
 - Ember buys from RMF itself, then calls `POST /orders/{number}/placed`. The store alerts the owner and `CARE_EMAIL` on every paid order and never emails RMF on its own (dashboard button only).
 - Cancelling, refunding, prices, settings and publishing reviews stay with the owner key. Ember signs in at `/staff`.
 - `CARE_EMAIL` (`shared/seo.ts`) gets a hidden copy of customer order emails and support messages, and is on every customer reply-to.
-- `server/community.ts`: contact form (same path as chat hand-off), reviews (delivered orders only, owner publishes), email list. Never seed sample reviews.
+- `server/community.ts`: contact form (same path as chat hand-off), reviews (from delivered orders, or added by the owner in `/admin` with photo/video; always start pending, owner publishes; the verified badge needs a matching order number; the block is hidden while empty), email list. Never seed sample reviews.
 - Stitched-logo wording shows only when the owner switch is on.
 - API responses for admin, Ember and customer endpoints are kept out of the logs.
+- Off-Duty policy: one text in `shared/offduty.ts` (`POLICY`), used by the returns page, product pages, checkout, emails and chat. Edit it there only. Scrubs keep their own policy.
+- Display names: `shared/names.ts` shortens supplier titles for display; originals stay in the data for URLs and orders. After new products arrive, rerun `npx tsx script/same-names.ts <products.json>` so no two products share a name.
+- Color never changes a price. `addPrice` on colors is forced to 0; sizes keep theirs.

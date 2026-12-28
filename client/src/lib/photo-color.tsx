@@ -14,7 +14,7 @@ export const canDye = (id: number) => id === DYED;
 export function DyedPhoto({ hex, className = "" }: { hex: string; className?: string }) {
   const c = useRef<HTMLCanvasElement>(null), last = useRef(hex), dye = useRef<{ paint: (x: [number, number, number]) => void } | null>(null);
   last.current = hex;
-  useEffect(() => { let off = false; import("@/film/dye").then(async ({ dyer, rgb }) => { if (off || !c.current) return; const d = await dyer(c.current, true); if (off) return; dye.current = { paint: d.paint }; d.paint(rgb(last.current)); }).catch(() => {}); return () => { off = true; }; }, []);
+  useEffect(() => { let off = false; import("@/film/dye").then(async ({ dyer, rgb }) => { if (off || !c.current) return; const d = await dyer(c.current, true, true); if (off) return; dye.current = { paint: d.paint }; d.paint(rgb(last.current)); }).catch(() => {}); return () => { off = true; }; }, []);
   useEffect(() => { import("@/film/dye").then(({ rgb }) => dye.current?.paint(rgb(hex))); }, [hex]);
   return <canvas ref={c} aria-hidden="true" className={className} />;
 }

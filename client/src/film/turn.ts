@@ -19,7 +19,7 @@ void main(){ float n=abs(sin(a)), soft=pow(bend,4.)*5.*smoothstep(.15,.6,n); vec
 const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => i.decode().catch(() => {}).then(() => ok(i)); i.onerror = no; i.src = src; });
 export async function turner(c: HTMLCanvasElement) {
   const gl = c.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: true }); if (!gl) throw new Error("no 3d");
-  const [front, back] = await Promise.all([load("/film/set/real.webp"), load("/film/set/back.webp")]);
+  const [front, back] = await Promise.all([load("/film/set/real.webp?v=4"), load("/film/set/back.webp?v=4")]);
   // One tube per leg, joined at the hips. Each point knows where it is on her front photo and on the back photo.
   const V: number[] = [], I: number[] = [], N = 28, n = ROWS.length, st = (v: number) => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
   for (let leg = 0; leg < 2; leg++) for (let side = 1; side >= -1; side -= 2) {

@@ -12,8 +12,9 @@ void main(){ vec4 p=texture2D(b,v); float k=texture2D(m,v).r, s=dot(p.rgb,vec3(.
  vec3 c=mix(dye(x,s),dye(y,s),1.-smoothstep(line-.004,line+.004,e)); float g=(f>.001&&f<.999)?exp(-pow((e-line)*150.,2.)):0.; c=mix(c,vec3(.94,.82,.47),g*.95);
  vec3 o=mix(p.rgb,c,k); gl_FragColor=vec4(o*p.a,p.a); }`;
 
-export async function dyer(canvas: HTMLCanvasElement, noGL = false) {
-  const [base, mask] = await Promise.all([load("/film/set/base.webp"), load("/film/set/mask.webp")]);
+export async function dyer(canvas: HTMLCanvasElement, noGL = false, full = false) {
+  const W = full ? FULL_W : SET_W, H = full ? FULL_H : SET_H;
+  const [base, mask] = await Promise.all([load("/film/set/base.webp?v=4"), load("/film/set/mask.webp?v=4")]);
   canvas.width = FULL_W; canvas.height = FULL_H;
   const gl = noGL ? null : canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: "low-power" });
   if (gl) {
@@ -27,9 +28,9 @@ export async function dyer(canvas: HTMLCanvasElement, noGL = false) {
       let was = ""; return { paint(x: RGB, y: RGB = x, f = 0) { const k = `${x}|${y}|${f.toFixed(3)}`; if (k === was) return; was = k; gl.viewport(0, 0, FULL_W, FULL_H); gl.uniform3fv(ux, x); gl.uniform3fv(uy, y); gl.uniform1f(uf, f); gl.drawArrays(gl.TRIANGLES, 0, 3); }, gl: true };
     }
   }
-  canvas.width = SET_W; canvas.height = SET_H;
-  const c = canvas.getContext("2d")!, read = (im: HTMLImageElement) => { const t = document.createElement("canvas"); t.width = SET_W; t.height = SET_H; const q = t.getContext("2d", { willReadFrequently: true })!; q.drawImage(im, 0, 0, SET_W, SET_H); return q.getImageData(0, 0, SET_W, SET_H); };
-  const B = read(base).data, M = read(mask).data, out = c.createImageData(SET_W, SET_H); let last = "", then = 0, tail = 0;
+  canvas.width = W; canvas.height = H;
+  const c = canvas.getContext("2d")!, read = (im: HTMLImageElement) => { const t = document.createElement("canvas"); t.width = W; t.height = H; const q = t.getContext("2d", { willReadFrequently: true })!; q.drawImage(im, 0, 0, W, H); return q.getImageData(0, 0, W, H); };
+  const B = read(base).data, M = read(mask).data, out = c.createImageData(W, H); let last = "", then = 0, tail = 0;
   const paint = (x: RGB, y: RGB = x, f = 0) => {
     clearTimeout(tail); const t = f > .5 ? y : x, key = t.join(); if (key === last) return; if (last && performance.now() - then < 170) { tail = window.setTimeout(() => paint(x, y, f), 180); return; } last = key; then = performance.now();
     const l = t[0] * .21 + t[1] * .72 + t[2] * .07, L = t.map((v) => Uint8ClampedArray.from({ length: 256 }, (_, i) => { const s = i / 255; return 255 * (v * (.42 + .78 * s) + Math.pow(Math.max(s - .55, 0), 1.3) * (.1 + .22 * (1 - l)) * (.5 + .5 * v) + s * .045 * (1 - l)); }));

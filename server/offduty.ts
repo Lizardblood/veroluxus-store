@@ -63,8 +63,8 @@ const put = (d: Draft) => save({ ...data(), items: data().items.map((x) => (x.id
 const find = (id: unknown) => data().items.find((x) => x.id === Number(id));
 export const offDutyLive = () => !!sqlite.prepare("SELECT 1 FROM products WHERE category=? AND available=1 LIMIT 1").get(OFF_DUTY);
 /** Sold now or before (paused): its terms must stay on the policy pages for people who already bought. */
-export const offDutySold = () => data().items.some((d) => d.state !== "draft" || d.published_at);
-export const offDutyReturns = () => data().returns || null;
+export const offDutySold = () => offDutyLive() || data().items.some((d) => d.state !== "draft" || d.published_at);
+export const offDutyReturns = () => "exchange" as const;
 
 const photoUrl = (p: Photo) => `${SITE}/media/${p.id}.jpg`;
 /** The draft in the shape every other product has. */
@@ -92,9 +92,9 @@ function project() {
 /** What an order line needs beyond the ordinary price fields. */
 export function offDutyLine(id: number) {
   const d = find(id); if (!d) return {};
-  return { supplier: "Tapstitch", origin: d.origin, supplierShipping: SHIP[d.kind], designRef: d.design_ref || null, returnRule: data().returns, delivery: deliveryText(d) };
+  return { supplier: "Tapstitch", origin: d.origin, supplierShipping: SHIP[d.kind], designRef: d.design_ref || null, returnRule: offDutyReturns(), delivery: deliveryText(d) };
 }
-export const offDutyInfo = (id: number) => { const d = find(id); return d ? { delivery: deliveryText(d), returns: returnsShort(data().returns) } : undefined; };
+export const offDutyInfo = (id: number) => { const d = find(id); return d ? { delivery: deliveryText(d), returns: returnsShort } : undefined; };
 
 // ---------- Readiness ----------
 const shipKey = () => { const p = pricing(); return `${p.shippingFee}|${p.freeShipOver}`; };
@@ -114,7 +114,7 @@ function blockers(d: Draft) {
   const s = data(), g = detailGaps(d);
   return [
     nameHold(d), g.length ? `Ember still needs to add: ${g.join(", ")}` : !d.confirmed ? "Ember hasn't confirmed it matches the Tapstitch draft" : "",
-    s.shippingOk !== shipKey() ? "Approve shipping" : "", !s.returns ? "Choose the size-exchange policy" : "",
+    s.shippingOk !== shipKey() ? "Approve shipping" : "",
   ].filter(Boolean);
 }
 const previewUrl = (d: Draft) => `${SITE}/preview/${d.id}?k=${data().preview}`;
@@ -217,7 +217,7 @@ export function offDutyRoutes(app: Express, admin: (q: Request, r: Response, n: 
 
   // ----- Owner -----
   const view = () => ({
-    shipping: { ...pricing(), approved: data().shippingOk === shipKey() }, returns: data().returns,
+    shipping: { ...pricing(), approved: data().shippingOk === shipKey() }, returns: offDutyReturns(),
     items: data().items.map((d) => ({ id: d.id, title: d.title, price: d.price, cost: d.cost, costSource: d.costSource, state: d.state, image: d.photos[0] ? photoUrl(d.photos[0]) : null, blockers: blockers(d), profit: profit(d), preview: previewUrl(d) })),
   });
   app.get("/api/admin/offduty", admin, (_q, r) => { r.json(view()); });
@@ -225,7 +225,6 @@ export function offDutyRoutes(app: Express, admin: (q: Request, r: Response, n: 
   app.post("/api/admin/offduty", admin, (q, r) => {
     const { action, id, title, price, value } = q.body || {}, d = find(id);
     if (action === "shipping") save({ ...data(), shippingOk: value === true ? shipKey() : "" });
-    else if (action === "returns") { if (!["defects", "exchange"].includes(value)) return fail(r, 400, "Choose a policy"); save({ ...data(), returns: value }); }
     else if (!d) return fail(r, 404, "Off-Duty item not found");
     else if (action === "edit") {
       if (d.state === "live") return fail(r, 409, "Pause it before changing the name or price");

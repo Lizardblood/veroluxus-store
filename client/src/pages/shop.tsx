@@ -19,7 +19,8 @@ import { Reviews, ReviewOrder, type Review } from "@/components/reviews";
 import NotFound from "@/pages/not-found";
 import { HOME_META, STATIC_META, collectionBySlug, collectionFor, paramsOf, prettySize, productMeta, productsQs, showTitle, tidyFeatures, shopHref, shopMeta, sizeName, sizeRange } from "@shared/seo";
 import { guideBySlug } from "@shared/guides";
-import { isOffDuty, returnsShort } from "@shared/offduty";
+import { isOffDuty, POLICY } from "@shared/offduty";
+import { HOODIE_COPY, WHY, SIZING } from "@shared/hoodies";
 import { odViews, printsOf } from "@shared/prints";
 
 const wrap = "max-w-7xl mx-auto px-4 sm:px-6";
@@ -221,6 +222,33 @@ function Gallery({ images: photos, title, pick }: { images: string[]; title: str
   );
 }
 
+const Kicker = ({ children }: { children: React.ReactNode }) => <h2 className="font-display text-sm tracking-[0.2em] text-[#D4AF37] mb-3">{children}</h2>;
+/** Story, then why it feels different. Only the hoodies with their own copy have these. */
+function HoodieStory({ id }: { id: number }) {
+  const c = HOODIE_COPY[id];
+  return (
+    <div className="mt-9 space-y-9" data-testid="hoodie-story">
+      <section><Kicker>THE STORY</Kicker><p className="text-[15px] text-white/85 leading-relaxed">{c.story}</p></section>
+      <section><Kicker>WHY YOU'LL FEEL THE DIFFERENCE</Kicker>
+        <ul className="space-y-3">{[WHY[0], ...c.points, ...WHY.slice(1)].map(([h, p]) => <li key={h} className="flex gap-2.5 text-sm text-white/75 leading-relaxed"><Check size={15} className="text-[#D4AF37] shrink-0 mt-1" /><span><b className="text-white">{h}</b> — {p}</span></li>)}</ul>
+      </section>
+    </div>
+  );
+}
+function SizingReturns({ id }: { id: number }) {
+  const c = HOODIE_COPY[id];
+  return (
+    <section className="mt-9" data-testid="sizing-returns">
+      <Kicker>{c ? "SIZING & RETURNS — PLEASE READ BEFORE YOU ORDER" : "SIZING & RETURNS"}</Kicker>
+      <div className="space-y-3 text-sm text-white/75 leading-relaxed">
+        {c ? SIZING.map(([h, p]) => <p key={h}><b className="text-white">{h}</b> {p}</p>)
+          : <><p><b className="text-white">{POLICY.promise.h}</b> {POLICY.promise.p}</p><p><b className="text-white">{POLICY.size.h}</b> {POLICY.size.p}</p><p>{POLICY.why}</p></>}
+      </div>
+      {c && <p className="font-display text-lg sm:text-xl text-[#F0D278] leading-snug mt-8" data-testid="hoodie-closing">{c.closing}</p>}
+    </section>
+  );
+}
+
 function ProductDetails({ d, fallback, title, sizes = [], garment }: { d: Details | null; fallback: string; title: string; sizes?: string[]; garment?: boolean }) {
   const [unit, setUnit] = useState(0);
   if (!d || (!d.intro.length && !d.features.length && !d.charts.length && !d.care.length)) {
@@ -274,6 +302,9 @@ export function Product({ id, preview }: { id: string; preview?: boolean }) {
   const sel = useMemo(() => picked.length ? picked : (data?.variants.find((v) => v.available) || data?.variants[0])?.options || [], [picked, data]);
   const [attrs, setAttrs] = useState<Record<string, string>>({});
   const [missing, setMissing] = useState<string[]>([]);
+  // A color chosen on the homepage arrives already picked.
+  const want = new URLSearchParams(useSearch()).get("color");
+  useEffect(() => { const c = want && data?.choices?.find((x) => x.name === "Color")?.values.find((x) => x.v === want); if (c) setAttrs((a) => (a.Color ? a : { ...a, Color: c.v })); }, [data?.id, want]);
   const [qty, setQty] = useState(1);
   useEffect(() => {
     if (data && !preview) track("ViewContent", { content_ids: [String(data.id)], content_type: "product", content_name: data.title, content_category: data.category, value: data.price, currency: "USD" });
@@ -379,7 +410,9 @@ export function Product({ id, preview }: { id: string; preview?: boolean }) {
             <li className="flex gap-2.5"><Package size={17} className="text-[#D4AF37] shrink-0" /> Tracking emailed as soon as it ships</li>
             {data.offDuty && <li className="flex gap-2.5" data-testid="text-offduty-returns"><RotateCcw size={17} className="text-[#D4AF37] shrink-0" /><span>{data.offDuty.returns}. <Link href="/returns" className="underline hover:text-white">Returns</Link></span></li>}
           </ul>
+          {data.offDuty && HOODIE_COPY[data.id] && <HoodieStory id={data.id} />}
           <ProductDetails sizes={(choices.find((c) => c.name === "Size")?.values || []).map((v) => sizeName(v.v))} d={data.details} title={data.title} fallback={data.body} garment={!!data.offDuty} />
+          {data.offDuty && <SizingReturns id={data.id} />}
         </div>
       </div>
       <Reviews list={data.reviews} />
@@ -533,7 +566,7 @@ export function Checkout() {
             <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); if (e.target.checked) setErr((x) => { const { agree: _, ...rest } = x; return rest; }); }} className="mt-0.5 w-[18px] h-[18px] shrink-0 accent-[#D4AF37]" data-testid="checkbox-agree" />
             <span>I agree to the <Link href="/terms" className="underline text-white/85 hover:text-[#F0D278]">Terms of Use</Link> and <Link href="/returns" className="underline text-white/85 hover:text-[#F0D278]">Return Policy</Link>, including that sizes 4X and up are final sale.</span>
           </label>
-          {cart.lines.some((l) => isOffDuty(l.productId)) && <p className="mt-2.5 pl-[30px] text-[12.5px] text-white/65 leading-snug" data-testid="text-offduty-terms">Off-Duty items: {returnsShort(cfg?.offDuty?.returns)}. Delivery times are on each product page. Packages may arrive separately.</p>}
+          {cart.lines.some((l) => isOffDuty(l.productId)) && <p className="mt-2.5 pl-[30px] text-[12.5px] text-white/65 leading-snug" data-testid="text-offduty-terms">Off-Duty items: <b className="text-white/85">{POLICY.promise.h}</b> {POLICY.promise.p} <b className="text-white/85">{POLICY.size.h}</b> {POLICY.size.p} {POLICY.why} Delivery times are on each product page. Packages may arrive separately.</p>}
           {err.agree && <span className="text-xs text-red-400 mt-1.5 block" data-testid="text-agree-error">{err.agree}</span>}
           <button type="submit" disabled={pay.isPending || !quote} className={`${goldBtn} w-full mt-4`} data-testid="button-place-order">{pay.isPending ? "Processing…" : cfg?.livepayments ? <>Continue to secure payment <Lock size={15} /></> : <>Place preview order <Lock size={15} /></>}</button>
           <p className="text-[11px] text-white/40 text-center mt-3">Payments processed securely by Stripe. We never see your card number.</p>
@@ -639,7 +672,7 @@ export function Policies() {
       <div className="space-y-6 mt-6 text-sm text-white/70 leading-relaxed">
         <div><h2 className="font-semibold text-white mb-1">Shipping</h2><p>Orders ship from our US fulfillment partner and usually arrive within 3–7 business days after dispatch. Shipping is free on orders over $75. Tracking is emailed as soon as your package leaves the warehouse.{cfg?.offDuty && " Off-Duty hoodies, crewnecks and tees are printed after you order and ship separately; each product page has its own delivery estimate."}</p></div>
         <div><h2 className="font-semibold text-white mb-1">Sizing</h2><p>Most styles run in standard US scrub sizing from XXS to 14X; a few stop earlier. We write extended sizes as 2X, 3X and so on, which is the same as 2XL and 3XL. Unisex styles fit relaxed; women's styles are tailored through the waist. Between sizes? Size up for stretch-free poplin. Our <Link href="/guides/scrub-size-guide" className="underline hover:text-white">size guide</Link> has measurements up to 12X. For 13X or 14X, send us your measurements in chat first.</p></div>
-        <div><h2 className="font-semibold text-white mb-1">Returns & exchanges</h2><p>Unworn, unwashed items with tags can be returned or exchanged within 14 days of delivery. Extended sizes 4X and up are made to order and final sale. <Link href="/returns" className="underline hover:text-white">Read the full Return & Refund Policy</Link>.{cfg?.offDuty && " Off-Duty items have their own terms there."}</p></div>
+        <div><h2 className="font-semibold text-white mb-1">Returns & exchanges</h2><p>Unworn, unwashed items with tags can be returned or exchanged within 14 days of delivery. Extended sizes 4X and up are made to order and final sale. <Link href="/returns" className="underline hover:text-white">Read the full Return & Refund Policy</Link>.</p>{cfg?.offDuty && <p className="mt-3">Off-Duty hoodies, crewnecks and tees: <b className="text-white/85">{POLICY.promise.h}</b> {POLICY.promise.p} <b className="text-white/85">{POLICY.size.h}</b> {POLICY.size.p} {POLICY.why}</p>}</div>
         <div><h2 className="font-semibold text-white mb-1">Questions</h2><p>Tap <b className="text-white/85">Need help?</b> on any page for instant answers, or reply to your order confirmation email and our team will help with sizing, order changes and delivery questions.</p></div>
       </div>
     </div>

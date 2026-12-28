@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { returnsText } from "@shared/offduty";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { money, img } from "@/lib/store";
@@ -33,12 +34,10 @@ export function OffDutyCard({ adminKey, adminFetch }: { adminKey: string; adminF
           <p className="text-white/60 mt-1">Same as the rest of the store: {ship}. Changing the store's rates clears this approval.</p>
           <label className="flex items-center gap-2.5 mt-3"><input type="checkbox" className="w-[18px] h-[18px] accent-[#D4AF37]" checked={d.shipping.approved} disabled={post.isPending} onChange={(e) => post.mutate({ action: "shipping", value: e.target.checked })} data-testid="checkbox-offduty-shipping" />Use these rates for Off-Duty</label>
         </div>
-        <fieldset disabled={post.isPending}>
-          <legend className="font-semibold">Size exchanges</legend>
-          {[["defects", "None. Defects, misprints and wrong items replaced free"], ["exchange", "One size exchange within 14 days. You pay for the second garment"]].map(([v, l]) => (
-            <label key={v} className="flex items-start gap-2.5 mt-2"><input type="radio" name="od-returns" className="mt-0.5 w-[18px] h-[18px] shrink-0 accent-[#D4AF37]" checked={d.returns === v} onChange={() => post.mutate({ action: "returns", value: v })} data-testid={`radio-returns-${v}`} />{l}</label>
-          ))}
-        </fieldset>
+        <div>
+          <div className="font-semibold">Exchanges</div>
+          <p className="text-white/60 mt-1" data-testid="text-offduty-policy">{returnsText}</p>
+        </div>
       </div>
       <div className="mt-5">
         {d.items.map((x: any) => (
