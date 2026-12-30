@@ -20,14 +20,20 @@ const VIDEO: Record<string, string> = { "video/mp4": "mp4", "video/webm": "webm"
 /** Reviews left through an order page are verified by that order; ones the owner adds are verified only when their order number checks out. */
 const isVerified = (r: Review) => r.verified ?? !!r.order;
 const mediaUrl = (m: Media) => (m.kind === "image" ? `/media/${m.id}.jpg` : `/review-video/${m.id}.${VIDEO[m.type]}`);
-type Sub = { email: string; at: string };
+type Sub = { email: string; at: string; tags?: string[] };
+/** Adds someone to the email list, or adds a tag to someone already on it. */
+export function addSubscriber(raw: string, tag: string) {
+  const email = raw.trim().toLowerCase(), list = load<Sub>("subscribers"), have = list.find((s) => s.email === email);
+  if (have?.tags?.includes(tag)) return;
+  setSetting("subscribers", JSON.stringify(have ? list.map((s) => (s === have ? { ...s, tags: [...(s.tags || []), tag] } : s)) : [{ email, at: new Date().toISOString(), tags: [tag] }, ...list]));
+}
 const reviews = () => load<Review>("reviews");
 const pub = (r: Review) => ({ id: r.id, at: r.at.slice(0, 10), product: r.product, productId: r.productId, name: r.name, rating: r.rating, text: r.text, verified: isVerified(r), media: (r.media || []).map((m) => ({ kind: m.kind, url: mediaUrl(m) })) });
 export const productReviews = (id: number) => reviews().filter((r) => r.state === "published" && r.productId === id).map(pub);
 export const latestReviews = () => reviews().filter((r) => r.state === "published" && r.text).slice(0, 3).map(pub);
 export const reviewedProducts = (order: string) => reviews().filter((r) => r.order === order).map((r) => r.productId);
 
-function limiter(max: number, ms: number) {
+export function limiter(max: number, ms: number) {
   const hits = new Map<string, { n: number; t: number }>();
   return (req: Request, res: Response, next: NextFunction) => {
     const ip = String(req.headers["x-forwarded-for"] || req.ip || "").split(",")[0].trim(), now = Date.now();

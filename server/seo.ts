@@ -1,5 +1,6 @@
 /** The search engine: sitemap, robots, product feed, llms.txt, change detection with IndexNow, self-audit and visit counts.
  *  Runs by itself after every live catalog sync (every 6 hours). */
+import { FREE_META, deptMeta, kitMeta, kitPath, kitsOn, offersOn } from "@shared/digital";
 import { flushVisits } from "./visits";
 import crypto from "node:crypto";
 import type { Express, Request } from "express";
@@ -24,7 +25,7 @@ let memo: { v: number; list: Entry[] } | null = null;
 const PAGE_REV = "4"; // raise when page copy or layout changes in a way search engines should re-read
 export function entries(): Entry[] {
   if (memo?.v === catalogVersion) return memo.list;
-  const list: Entry[] = [];
+  const list: Entry[] = [], c0 = configData();
   const total = (sqlite.prepare("SELECT GROUP_CONCAT(id) g FROM (SELECT id FROM products WHERE available=1 ORDER BY id)").get() as any).g;
   list.push({ path: "/", hash: sha([PAGE_REV, HOME_META, total]), title: HOME_META.title, description: HOME_META.description, kind: "page", text: 999 });
   const shop = shopMeta({}); list.push({ path: "/shop", hash: sha([PAGE_REV, shop, total]), title: shop.title, description: shop.description, kind: "page", text: 999 });
@@ -38,6 +39,11 @@ export function entries(): Entry[] {
   list.push({ path: "/guides", hash: sha(GUIDES), title: STATIC_META["/guides"].title, description: STATIC_META["/guides"].description, kind: "page", text: 999 });
   for (const g of GUIDES) list.push({ path: `/guides/${g.slug}`, hash: sha(g), title: guideMeta(g).title, description: g.description, kind: "guide", text: 999 });
   for (const p of ["/policies", "/contact", "/returns", "/terms", "/privacy"]) list.push({ path: p, hash: sha([PAGE_REV, STATIC_META[p]]), title: STATIC_META[p].title, description: STATIC_META[p].description, kind: "page", text: 999 });
+  const dp = c0.digital;
+  if (dp?.live) {
+    for (const m of [deptMeta(dp.on), FREE_META]) list.push({ path: m.path, hash: sha([PAGE_REV, m, dp.on]), title: m.title, description: m.description, kind: "page", text: 999 });
+    for (const k of kitsOn(dp.on)) { const m = kitMeta(k, dp.on); list.push({ path: m.path, hash: sha([PAGE_REV, k, offersOn(k, dp.on)]), images: k.shots.map((s) => SITE_ORIGIN + s.src), title: m.title, description: m.description, kind: "page", text: 999 }); }
+  }
   for (const { id } of sqlite.prepare("SELECT id FROM products WHERE available=1 ORDER BY id").all() as any[]) {
     const p = productData(id)!; const m = productMeta(p);
     const { related, trending, isNew, ...stable } = p;
@@ -173,7 +179,7 @@ export function setVerification(b: any): string | null {
 
 // ---------- Machine-readable files ----------
 function robots() {
-  const block = "Allow: /\nDisallow: /admin\nDisallow: /staff\nDisallow: /api/\nDisallow: /checkout\nDisallow: /order/\n";
+  const block = "Allow: /\nDisallow: /admin\nDisallow: /staff\nDisallow: /api/\nDisallow: /checkout\nDisallow: /order/\nDisallow: /downloads\n";
   const named = ["Googlebot", "Bingbot", "OAI-SearchBot", "ChatGPT-User", "GPTBot", "PerplexityBot", "Perplexity-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "Google-Extended", "Applebot", "Applebot-Extended"];
   return `# Search engines and AI assistants are welcome.\nUser-agent: *\n${block}\n${named.map((n) => `User-agent: ${n}`).join("\n")}\n${block}\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`;
 }
@@ -188,6 +194,7 @@ function llms() {
   return `# ${SITE_NAME}\n\n> US online store for medical scrubs, scrub sets, lab coats, scrub jackets, patient gowns and barber wear. ${n} styles, most in sizes XXS to 14X.\n\n` +
     `- Shipping: United States only. $${c.shippingFee.toFixed(2)}, free on orders over $${c.freeShipOver}.\n- Returns: within 14 days of delivery, unworn with tags. Sizes 4X and up are made to order and final sale.${offDutySold() ? ` Off-Duty printed pieces: ${returnsText}` : ""}\n- Prices are in US dollars. Products are general workwear, not certified protective equipment.\n\n` +
     `## Collections\n\n${COLLECTIONS.filter((k) => k.slug !== "off-duty" || offDutyLive()).map((k) => `- [${k.h1}](${SITE_ORIGIN}/collections/${k.slug}): ${k.description}`).join("\n")}\n\n## Guides\n\n${GUIDES.map((g) => `- [${g.h1}](${SITE_ORIGIN}/guides/${g.slug}): ${g.answer}`).join("\n")}\n\n` +
+    (c.digital?.live ? `## Digital & Print\n\n${kitsOn(c.digital.on).map((k) => `- [${k.title}](${SITE_ORIGIN}${kitPath(k)}): ${k.short} ${offersOn(k, c.digital!.on).map((o) => `${o.label} $${o.price}`).join(", ")}.`).join("\n")}\n- [Free night-shift planner](${SITE_ORIGIN}${FREE_META.path})\n\n` : "") +
     `## Policies\n\n- [Shipping and sizing](${SITE_ORIGIN}/policies)\n- [Returns](${SITE_ORIGIN}/returns)\n\n## Data\n\n- [Sitemap](${SITE_ORIGIN}/sitemap.xml)\n- [Product feed](${SITE_ORIGIN}/feeds/google.xml)\n`;
 }
 const GCAT = (p: any) => (p.category === OFF_DUTY ? 212 : /cap|bouffant/i.test(p.title) && p.category === "More" ? 5602 : ["Scrub Sets", "Tops", "Pants"].includes(p.category) ? 2928 : p.category === "Lab Coats" ? 2292 : p.category === "Patient Wear" ? 1898 : /steth/i.test(p.title) ? 4364 : /gait/i.test(p.title) ? 503006 : /chef coat/i.test(p.title) ? 2396 : /aneroid/i.test(p.title) ? 2496 : 2306);

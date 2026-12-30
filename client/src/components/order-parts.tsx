@@ -9,7 +9,7 @@ const gold = "gold-bg h-11 px-5 rounded-full font-semibold text-sm disabled:opac
 
 function PartRow({ p, items, act, busy, cartUrl }: { p: Part; items: Item[]; act: (action: "placed" | "shipped" | "delivered", b: Record<string, string>) => void; busy: boolean; cartUrl?: string | null }) {
   const [num, setNum] = useState(""), [trk, setTrk] = useState(""), [c, setC] = useState("USPS");
-  const name = p.supplier === "RMF" ? "RMF scrubs" : `Tapstitch${p.origin === "INTL" ? ", international" : ", US"}`;
+  const name = p.supplier === "RMF" ? "RMF scrubs" : p.supplier === "Lulu" ? "Lulu, printed kits" : p.supplier === "Printful" ? "Printful, pads" : p.supplier === "ScrubPocket" ? "Scrub Pocket, badge cards" : `Tapstitch${p.origin === "INTL" ? ", international" : ", US"}`;
   return (
     <div className="py-4 border-t border-white/10 text-sm" data-testid={`part-${p.key}`}>
       <div className="flex justify-between gap-3"><b>{name}</b><span className="text-[#F0D278]">{LABEL[p.status]}</span></div>

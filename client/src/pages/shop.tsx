@@ -22,6 +22,8 @@ import { guideBySlug } from "@shared/guides";
 import { isOffDuty, POLICY } from "@shared/offduty";
 import { HOODIE_COPY, WHY, SIZING } from "@shared/hoodies";
 import { odViews, printsOf } from "@shared/prints";
+import { BUMP, DIGITAL_REFUND, PRINT_REFUND, isDept, isDigitalItem, kitById, offerOf } from "@shared/digital";
+import { DownloadList } from "@/pages/digital";
 
 const wrap = "max-w-7xl mx-auto px-4 sm:px-6";
 const goldBtn = "gold-bg font-semibold rounded-full px-7 h-12 inline-flex items-center justify-center gap-2 hover:brightness-110 transition disabled:opacity-50";
@@ -431,31 +433,31 @@ export function CartDrawer() {
   const cart = useCart();
   const { data: cfg } = useQuery<Config>({ queryKey: ["/api/config"] });
   const [, navigate] = useLocation();
-  const left = cfg ? Math.max(0, cfg.freeShipOver - cart.subtotal) : 0;
+  const left = cfg ? Math.max(0, cfg.freeShipOver - cart.wear) : 0;
   return (
     <Sheet open={cart.open} onOpenChange={cart.setOpen}>
       <SheetContent className="w-full sm:max-w-md bg-[#1E0A3E] border-white/10 flex flex-col p-0">
         <SheetHeader className="p-5 border-b border-white/10"><SheetTitle className="font-display gold-text text-left">Your bag ({cart.count})</SheetTitle></SheetHeader>
-        {cfg && cart.count > 0 && (
+        {cfg && cart.wear > 0 && (
           <div className="px-5 pt-4">
-            <div className="text-xs text-white/70">{left > 0 ? <>You're <b className="text-[#D4AF37]">{money(left)}</b> away from free shipping</> : <span className="text-[#D4AF37] font-semibold">You've unlocked free shipping</span>}</div>
-            <div className="h-1.5 rounded-full bg-white/10 mt-2 overflow-hidden"><div className="h-full gold-bg" style={{ width: `${Math.min(100, (cart.subtotal / cfg.freeShipOver) * 100)}%` }} /></div>
+            <div className="text-xs text-white/70">{left > 0 ? <>You're <b className="text-[#D4AF37]">{money(left)}</b> away from free shipping{cart.wear < cart.subtotal && " on clothing"}</> : <span className="text-[#D4AF37] font-semibold">You've unlocked free shipping{cart.wear < cart.subtotal && " on clothing"}</span>}</div>
+            <div className="h-1.5 rounded-full bg-white/10 mt-2 overflow-hidden"><div className="h-full gold-bg" style={{ width: `${Math.min(100, (cart.wear / cfg.freeShipOver) * 100)}%` }} /></div>
           </div>
         )}
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {!cart.lines.length && <div className="text-center pt-16"><p className="text-white/60">Your bag is empty.</p><button onClick={() => { cart.setOpen(false); navigate("/shop"); }} className={`${goldBtn} mt-5`}>Start shopping</button></div>}
           {cart.lines.map((l) => (
             <div key={l.key} className="flex gap-4" data-testid={`row-cart-${l.variantId}`}>
-              <div className="relative w-20 h-24 rounded-lg product-img shrink-0 overflow-hidden"><LineThumb l={l} w={200} className="w-full h-full object-contain p-1" /></div>
+              <div className="relative w-20 h-24 rounded-lg product-img shrink-0 overflow-hidden"><LineThumb l={l} w={200} className={`w-full h-full ${isDept(l.productId) ? "object-cover" : "object-contain p-1"}`} /></div>
               <div className="flex-1 min-w-0">
                 <div className="text-sm leading-snug line-clamp-2">{showTitle(l.title)}</div>
                 <div className="text-xs text-white/50 mt-1">{[nameTail(l.title), l.variantTitle].filter(Boolean).join(" · ")}</div>
                 <div className="flex items-center justify-between mt-2.5">
-                  <div className="flex items-center h-8 rounded-full ring-1 ring-white/15">
+                  {isDigitalItem(l.productId, l.variantId) ? <span className="text-xs text-white/60">Instant download</span> : <div className="flex items-center h-8 rounded-full ring-1 ring-white/15">
                     <button onClick={() => cart.setQty(l.key, l.qty - 1)} className="w-8 grid place-items-center" aria-label="Decrease"><Minus size={13} /></button>
                     <span className="w-5 text-center text-xs">{l.qty}</span>
-                    <button onClick={() => cart.setQty(l.key, l.qty + 1)} className="w-8 grid place-items-center" aria-label="Increase"><Plus size={13} /></button>
-                  </div>
+                    <button onClick={() => cart.setQty(l.key, Math.min(l.qty + 1, offerOf(l.productId, l.variantId)?.offer.max ?? 50))} className="w-8 grid place-items-center" aria-label="Increase"><Plus size={13} /></button>
+                  </div>}
                   <div className="text-sm font-semibold text-[#D4AF37]">{money(l.price * l.qty)}</div>
                 </div>
               </div>
@@ -474,6 +476,26 @@ export function CartDrawer() {
   );
 }
 
+/** One optional add-on for orders we ship. Never added on its own, and one tap puts it away. */
+function Bump({ on }: { on: boolean }) {
+  const cart = useCart(), kit = kitById(BUMP.id)!, full = kit.offers[0].price;
+  const [gone, setGone] = useState(() => { try { return sessionStorage.getItem("vx_nobump") === "1"; } catch { return false; } });
+  if (!on || gone || cart.lines.some((l) => l.productId === BUMP.id && isDigitalItem(l.productId, l.variantId))) return null;
+  return (
+    <div className="mt-6 border-t border-white/10 pt-5 flex gap-4" data-testid="card-bump">
+      <img src={`/dp/${kit.hero}-640.webp`} alt="" className="w-16 h-20 rounded-md object-cover shrink-0" />
+      <div className="min-w-0 text-sm">
+        <div className="font-semibold leading-snug">{kit.title}, download</div>
+        <p className="text-xs text-white/65 mt-1 leading-relaxed">Report sheets, call scripts and a 90-day tracker. ${BUMP.price} with this order, ${full} on its own.</p>
+        <div className="flex items-center gap-5 mt-2">
+          <button type="button" onClick={() => cart.add({ key: `dp${BUMP.id}|${BUMP.v}`, productId: BUMP.id, variantId: BUMP.v, title: kit.title, variantTitle: "Download", image: `/dp/${kit.hero}-640.webp`, price: BUMP.price, qty: 1 }, true)} className="h-9 px-4 rounded-full ring-1 ring-[#D4AF37] text-[#F0D278] text-xs font-semibold hover:bg-[#D4AF37]/10" data-testid="button-bump-add">Add for ${BUMP.price}</button>
+          <button type="button" onClick={() => { setGone(true); try { sessionStorage.setItem("vx_nobump", "1"); } catch {} }} className="h-9 text-xs text-white/60 hover:text-white underline underline-offset-4" data-testid="button-bump-dismiss">No thanks</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ---------------- Checkout ----------------
 const STATES = "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" ");
 export function Checkout() {
@@ -485,7 +507,9 @@ export function Checkout() {
   const [err, setErr] = useState<Record<string, string>>({});
   const [agree, setAgree] = useState(false);
   const items = cart.lines.map((l) => ({ productId: l.productId, variantId: l.variantId, qty: l.qty, attrs: l.attrs }));
-  const { data: quote } = useQuery<{ subtotal: number; shipping: number; total: number }>({
+  const files = cart.lines.filter((l) => isDigitalItem(l.productId, l.variantId)), prints = cart.lines.filter((l) => isDept(l.productId) && !files.includes(l));
+  const ships = files.length < cart.lines.length, wears = cart.wear > 0, book = prints.some((l) => offerOf(l.productId, l.variantId)?.offer.comps?.some((c) => c.supplier === "Lulu"));
+  const { data: quote } = useQuery<{ subtotal: number; shipping: number; total: number; wearShipping?: number | null; printShipping?: number }>({
     queryKey: ["/api/quote", JSON.stringify(items)], enabled: items.length > 0,
     queryFn: async () => (await apiRequest("POST", "/api/quote", { items })).json(),
   });
@@ -507,10 +531,13 @@ export function Checkout() {
     const er: Record<string, string> = {};
     if (!/^\S+@\S+\.\S+$/.test(f.email)) er.email = "Enter a valid email";
     if (f.name.trim().split(/\s+/).length < 2) er.name = "First and last name";
+    if (book && f.phone.replace(/\D/g, "").length < 10) er.phone = "The courier needs a phone number";
+    if (ships) {
     if (f.address1.trim().length < 3) er.address1 = "Street address required";
     if (f.city.trim().length < 2) er.city = "City required";
     if (!STATES.includes(f.state.toUpperCase())) er.state = "Choose a state";
     if (!/^\d{5}(-\d{4})?$/.test(f.zip)) er.zip = "5-digit ZIP";
+    }
     if (!agree) er.agree = "Please agree to continue";
     setErr(er);
     if (!Object.keys(er).length) pay.mutate();
@@ -530,10 +557,11 @@ export function Checkout() {
       <form onSubmit={submit} className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-10 mt-8">
         <div className="space-y-8">
           <div><div className="font-display text-sm tracking-[0.2em] text-[#D4AF37] mb-4">CONTACT</div>
-            <div className="grid sm:grid-cols-2 gap-4">{field("email", "Email", { type: "email", autoComplete: "email" })}{field("phone", "Phone (optional, for delivery updates)", { type: "tel", autoComplete: "tel" })}</div></div>
-          <div><div className="font-display text-sm tracking-[0.2em] text-[#D4AF37] mb-4">SHIPPING ADDRESS</div>
+            <div className="grid sm:grid-cols-2 gap-4">{field("email", "Email", { type: "email", autoComplete: "email" })}{field("phone", book ? "Phone (the courier needs one)" : ships ? "Phone (optional, for delivery updates)" : "Phone (optional)", { type: "tel", autoComplete: "tel" })}</div></div>
+          <div><div className="font-display text-sm tracking-[0.2em] text-[#D4AF37] mb-4">{ships ? "SHIPPING ADDRESS" : "YOUR NAME"}</div>
             <div className="grid sm:grid-cols-6 gap-4">
               {field("name", "Full name", { autoComplete: "name", className: "sm:col-span-6" })}
+              {ships && <>
               {field("address1", "Street address", { autoComplete: "address-line1", className: "sm:col-span-6" })}
               {field("address2", "Apt, suite (optional)", { autoComplete: "address-line2", className: "sm:col-span-6" })}
               {field("city", "City", { autoComplete: "address-level2", className: "sm:col-span-3" })}
@@ -542,8 +570,9 @@ export function Checkout() {
                   <option value="">—</option>{STATES.map((s) => <option key={s}>{s}</option>)}
                 </select>{err.state && <span className="text-xs text-red-400 mt-1 block">{err.state}</span>}</label>
               {field("zip", "ZIP", { autoComplete: "postal-code", inputMode: "numeric", className: "sm:col-span-2" })}
+              </>}
             </div>
-            <p className="text-xs text-white/45 mt-3">We currently ship within the United States.</p>
+            <p className="text-xs text-white/45 mt-3">{ships ? "We currently ship within the United States." : "Nothing in this order ships. Your files are ready right after payment."}</p>
           </div>
         </div>
         <aside className="lg:sticky lg:top-28 self-start rounded-2xl bg-[#2B1055] ring-1 ring-white/10 p-6">
@@ -551,23 +580,25 @@ export function Checkout() {
           <div className="space-y-4 max-h-72 overflow-y-auto pr-1">
             {cart.lines.map((l) => (
               <div key={l.key} className="flex gap-3 text-sm">
-                <div className="relative w-14 h-16 shrink-0"><div className="relative w-full h-full rounded-md product-img overflow-hidden"><LineThumb l={l} w={160} className="w-full h-full object-contain p-0.5" /></div><span className="absolute -top-2 -right-2 bg-[#2B1055] text-[10px] rounded-full w-5 h-5 grid place-items-center">{l.qty}</span></div>
+                <div className="relative w-14 h-16 shrink-0"><div className="relative w-full h-full rounded-md product-img overflow-hidden"><LineThumb l={l} w={160} className={`w-full h-full ${isDept(l.productId) ? "object-cover" : "object-contain p-0.5"}`} /></div><span className="absolute -top-2 -right-2 bg-[#2B1055] text-[10px] rounded-full w-5 h-5 grid place-items-center">{l.qty}</span></div>
                 <div className="flex-1 min-w-0"><div className="line-clamp-1">{showTitle(l.title)}</div><div className="text-xs text-white/50">{l.variantTitle}</div></div>
                 <div>{money(l.price * l.qty)}</div>
               </div>
             ))}
           </div>
+          {ships && cfg?.digital?.live && <Bump on={!!cfg.digital.on.bump} />}
           <div className="gold-line my-5" />
           <div className="space-y-2 text-sm">
             <div className="flex justify-between"><span className="text-white/60">Subtotal</span><span>{quote ? money(quote.subtotal) : "…"}</span></div>
-            <div className="flex justify-between"><span className="text-white/60">Shipping</span><span>{quote ? (quote.shipping ? money(quote.shipping) : "Free") : "…"}</span></div>
+            {quote?.printShipping ? <>{quote.wearShipping != null && <div className="flex justify-between"><span className="text-white/60">Shipping, clothing</span><span>{quote.wearShipping ? money(quote.wearShipping) : "Free"}</span></div>}<div className="flex justify-between"><span className="text-white/60">Shipping, printed items</span><span data-testid="text-print-shipping">{money(quote.printShipping)}</span></div></> : <div className="flex justify-between"><span className="text-white/60">Shipping</span><span data-testid="text-shipping">{quote && !ships ? "None" : quote ? (quote.shipping ? money(quote.shipping) : "Free") : "…"}</span></div>}
             <div className="flex justify-between text-base font-semibold pt-2"><span>Total</span><span className="text-[#D4AF37]" data-testid="text-total">{quote ? money(quote.total) : "…"}</span></div>
           </div>
           <label className="flex items-start gap-3 mt-6 text-[12.5px] text-white/65 leading-snug cursor-pointer" data-testid="label-agree">
             <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); if (e.target.checked) setErr((x) => { const { agree: _, ...rest } = x; return rest; }); }} className="mt-0.5 w-[18px] h-[18px] shrink-0 accent-[#D4AF37]" data-testid="checkbox-agree" />
-            <span>I agree to the <Link href="/terms" className="underline text-white/85 hover:text-[#F0D278]">Terms of Use</Link> and <Link href="/returns" className="underline text-white/85 hover:text-[#F0D278]">Return Policy</Link>, including that sizes 4X and up are final sale.</span>
+            <span>I agree to the <Link href="/terms" className="underline text-white/85 hover:text-[#F0D278]">Terms of Use</Link> and <Link href="/returns" className="underline text-white/85 hover:text-[#F0D278]">Return Policy</Link>{wears && ", including that sizes 4X and up are final sale"}.</span>
           </label>
           {cart.lines.some((l) => isOffDuty(l.productId)) && <p className="mt-2.5 pl-[30px] text-[12.5px] text-white/65 leading-snug" data-testid="text-offduty-terms">Off-Duty items: <b className="text-white/85">{POLICY.promise.h}</b> {POLICY.promise.p} <b className="text-white/85">{POLICY.size.h}</b> {POLICY.size.p} {POLICY.why} Delivery times are on each product page. Packages may arrive separately.</p>}
+          {!!(files.length || prints.length) && <p className="mt-2.5 pl-[30px] text-[12.5px] text-white/65 leading-snug" data-testid="text-digital-terms">{files.length > 0 && `${DIGITAL_REFUND} `}{prints.length > 0 && `${PRINT_REFUND} Printed items are made to order and ship separately. `}We'll add your email to our customer list; you can opt out anytime.</p>}
           {err.agree && <span className="text-xs text-red-400 mt-1.5 block" data-testid="text-agree-error">{err.agree}</span>}
           <button type="submit" disabled={pay.isPending || !quote} className={`${goldBtn} w-full mt-4`} data-testid="button-place-order">{pay.isPending ? "Processing…" : cfg?.livepayments ? <>Continue to secure payment <Lock size={15} /></> : <>Place preview order <Lock size={15} /></>}</button>
           <p className="text-[11px] text-white/40 text-center mt-3">Payments processed securely by Stripe. We never see your card number.</p>
@@ -603,15 +634,17 @@ export function OrderStatus() {
   if (isLoading) return <div className={`${wrap} py-24 text-center text-white/50`}>Loading your order…</div>;
   if (error || !data) return <div className={`${wrap} py-24 text-center`}><p className="font-display text-lg">We couldn't find that order.</p><Link href="/track" className={`${ghostBtn} mt-6`}>Try again</Link></div>;
   const idx = STEPS.findIndex(([s]) => s === data.status);
+  const live = data.status !== "pending_payment" && data.status !== "cancelled", files = data.items.filter((l: any) => isDigitalItem(l.productId, l.variantId)), onlyFiles = files.length === data.items.length;
   return (
     <div className={`${wrap} pt-12 max-w-3xl`}>
       <div className="text-center">
         <CircleCheck className="mx-auto text-[#D4AF37]" size={48} strokeWidth={1.4} />
         <h1 className="font-display text-2xl gold-text mt-4" data-testid="text-order-heading">{data.status === "pending_payment" ? "Awaiting payment" : `Thank you, ${data.name.split(" ")[0]}`}</h1>
-        <p className="text-white/60 mt-2 text-sm">Order <b className="text-white" data-testid="text-order-number">{data.number}</b> · shipping to {data.city}, {data.state}</p>
+        <p className="text-white/60 mt-2 text-sm">Order <b className="text-white" data-testid="text-order-number">{data.number}</b>{!onlyFiles && <> · shipping to {data.city}, {data.state}</>}</p>
         {data.mode === "test" && <p className="text-xs text-[#F0D278] mt-2">Preview order, no card was charged.</p>}
       </div>
-      {data.status !== "pending_payment" && data.status !== "cancelled" && (
+      {live && data.downloads && <div className="mt-10"><DownloadList d={data.downloads} /></div>}
+      {live && !onlyFiles && (
         <div className="grid grid-cols-4 gap-2 mt-10">
           {STEPS.map(([s, l], i) => (
             <div key={s} className="text-center">
@@ -631,16 +664,17 @@ export function OrderStatus() {
       <div className="mt-8 rounded-2xl bg-[#2B1055] ring-1 ring-white/10 p-6">
         {data.items.map((l: any, i: number) => (
           <div key={i} className="flex gap-3 text-sm py-2.5">
-            <div className="w-12 h-14 rounded-md product-img shrink-0"><img src={img(l.image, 140)} alt="" className="w-full h-full object-contain" /></div>
+            <div className={`w-12 h-14 rounded-md product-img shrink-0 ${isDept(l.productId) ? "overflow-hidden" : ""}`}><img src={img(l.image, 140)} alt="" className={`w-full h-full ${isDept(l.productId) ? "object-cover" : "object-contain"}`} /></div>
             <div className="flex-1"><div className="line-clamp-1">{showTitle(l.title)}</div><div className="text-xs text-white/50">{l.variantTitle} · Qty {l.qty}</div></div>
             <div>{money(l.price * l.qty)}</div>
           </div>
         ))}
         <div className="gold-line my-4" />
+        {data.shipping > 0 && data.items.some((l: any) => isDept(l.productId)) && <div className="flex justify-between text-sm mb-2" data-testid="text-order-shipping"><span className="text-white/60">Shipping</span><span>{money(data.shipping)}</span></div>}
         <div className="flex justify-between font-semibold"><span>Total</span><span className="text-[#D4AF37]">{money(data.total)}</span></div>
       </div>
-      <ReviewOrder data={data} email={email} />
-      <p className="text-sm text-white/55 text-center mt-6">{data.shipments ? <>We'll email tracking for each package as it ships.{Array.from(new Set<string>(data.items.map((l: any) => l.delivery ? `${data.items.filter((x: any) => x.delivery === l.delivery).map((x: any) => showTitle(x.title)).join(", ")}: ${l.delivery[0].toLowerCase() + l.delivery.slice(1)}.` : "Scrubs usually ship within 3–7 business days."))).map((t) => <span key={t} className="block mt-1">{t}</span>)}</> : "We'll email you tracking as soon as your order ships, usually within 3–7 business days."}</p>
+      {!(onlyFiles && justPaid) && <ReviewOrder data={data} email={email} />}
+      <p className="text-sm text-white/55 text-center mt-6">{onlyFiles ? (data.downloads ? "We also emailed you a link to these files. To find them later, open Track order." : "Contact us if you need help with this order.") : data.shipments ? <>We'll email tracking for each package as it ships.{Array.from(new Set<string>(data.items.filter((l: any) => !files.includes(l)).map((l: any) => l.delivery ? `${data.items.filter((x: any) => x.delivery === l.delivery).map((x: any) => showTitle(x.title)).join(", ")}: ${l.delivery[0].toLowerCase() + l.delivery.slice(1).replace(/\.$/, "")}.` : "Scrubs usually ship within 3–7 business days."))).map((t) => <span key={t} className="block mt-1">{t}</span>)}</> : "We'll email you tracking as soon as your order ships, usually within 3–7 business days."}</p>
       <div className="text-center mt-6"><Link href="/shop" className={ghostBtn}>Continue shopping</Link></div>
     </div>
   );

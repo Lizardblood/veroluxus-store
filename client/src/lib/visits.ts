@@ -3,7 +3,7 @@
 type Src = { r?: string; us?: string; um?: string; gc?: 1; fc?: 1 };
 type Visit = { t: number; d: string; s: Src; p: string; done: string };
 const KEY = "vx_visit", OWNER = "vx_owner", IDLE = 30 * 60_000;
-const HIDDEN = /^\/(admin|staff|preview)(\/|$)/;
+const HIDDEN = /^\/(admin|staff|preview|downloads)(\/|$)/;
 let mem: Visit | null = null; // used when the browser blocks storage
 let first = true, timer = 0;
 
@@ -58,7 +58,7 @@ function count() {
   save(v);
   send({ v: 1, s: v.s, ...(fresh ? { n: 1, d: old?.d } : {}) });
   if (!fresh && path !== v.p) once(v, "e", { e: 1 }); // moved to a second page
-  if (/^\/product\//.test(path)) once(v, "p", { f: "p" });
+  if (/^\/product\/|^\/digital\/(?!free-resources)/.test(path)) once(v, "p", { f: "p" });
   if (path === "/checkout") once(v, "c", { f: "c" });
   if (!v.done.includes("e")) watch();
 }

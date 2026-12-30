@@ -6,6 +6,7 @@ import { money, img } from "@/lib/store";
 import { Logo } from "@/components/brand";
 import { EmberCard, CommunityCard } from "@/components/admin-extras";
 import { OffDutyCard } from "@/components/admin-offduty";
+import { DigitalCard } from "@/components/admin-digital";
 import { TrafficCard } from "@/components/admin-traffic";
 import { markOwner } from "@/lib/visits";
 import { OrderParts } from "@/components/order-parts";
@@ -99,6 +100,7 @@ export default function Admin() {
       </div>
       <EmberCard adminKey={key} adminFetch={adminFetch} />
       <OffDutyCard adminKey={key} adminFetch={adminFetch} />
+      <DigitalCard adminKey={key} adminFetch={adminFetch} />
       <CommunityCard adminKey={key} adminFetch={adminFetch} />
       <MetaPixel adminKey={key} m={data.marketing} onSaved={refetch} />
       <SearchVisibility adminKey={key} />
@@ -157,7 +159,7 @@ function OrderRow({ o, act, busy }: any) {
   const [trk, setTrk] = useState(o.tracking || "");
   const [carrier, setCarrier] = useState(o.carrier || "USPS");
   const [copied, setCopied] = useState(false);
-  const addr = `${o.name}\n${o.address1}${o.address2 ? ", " + o.address2 : ""}\n${o.city}, ${o.state} ${o.zip}\n${o.phone || ""}`.trim();
+  const addr = !o.address1 ? `${o.name}\nDownloads only, nothing to ship` : `${o.name}\n${o.address1}${o.address2 ? ", " + o.address2 : ""}\n${o.city}, ${o.state} ${o.zip}\n${o.phone || ""}`.trim();
   return (
     <div className="rounded-2xl ring-1 ring-white/10 bg-white/[.02] p-5" data-testid={`order-${o.number}`}>
       <div className="flex flex-wrap items-center gap-3 justify-between">
@@ -181,7 +183,7 @@ function OrderRow({ o, act, busy }: any) {
         </div>
       </div>
       {o.parts && !["pending_payment", "cancelled"].includes(o.status) && (
-        <OrderParts busy={busy} cartUrl={o.rmf_cart_url} rows={o.parts.map((p: any) => ({ p, items: o.items.filter((l: any) => (l.supplier ? `Tapstitch-${l.origin}` : "RMF") === p.key).map((l: any) => ({ title: l.title, options: l.supplier ? l.rawVariant : l.variantTitle, qty: l.qty, design: l.designRef })) }))}
+        <OrderParts busy={busy} cartUrl={o.rmf_cart_url} rows={o.parts.map((p: any) => ({ p, items: o.items.flatMap((l: any) => (l.comps ? l.comps.map((c: any) => ({ ...c, qty: c.qty * l.qty, rawVariant: `file ${c.sku}`, key: c.supplier })) : [{ ...l, key: l.supplier === "Digital" ? "" : l.supplier ? `Tapstitch-${l.origin}` : "RMF" }])).filter((l: any) => l.key === p.key).map((l: any) => ({ title: l.title, options: l.supplier ? l.rawVariant : l.variantTitle, qty: l.qty, design: l.designRef })) }))}
           act={(p, action, b) => act({ action, part: p.key, rmfOrder: b.num, tracking: b.tracking, carrier: b.carrier })} />
       )}
       {!o.parts && o.status === "paid" && (

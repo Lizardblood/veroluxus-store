@@ -117,7 +117,7 @@ export function CommunityCard({ adminKey, adminFetch }: { adminKey: string; admi
       </div>
       <div className="flex flex-wrap items-center gap-2 mt-4">
         <span className="mr-2">{d.subscribers.length} on the email list</span>
-        <button disabled={!d.subscribers.length} onClick={() => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["email,signed_up\n" + d.subscribers.map((s: any) => `${s.email},${s.at}`).join("\n")], { type: "text/csv" })); a.download = "veroluxus-email-list.csv"; a.click(); URL.revokeObjectURL(a.href); }} className={btn}>Download list</button>
+        <button disabled={!d.subscribers.length} onClick={() => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["email,signed_up,tags\n" + d.subscribers.map((s: any) => `${s.email},${s.at},${(s.tags || []).join(" ")}`).join("\n")], { type: "text/csv" })); a.download = "veroluxus-email-list.csv"; a.click(); URL.revokeObjectURL(a.href); }} className={btn}>Download list</button>
         <input value={out} onChange={(e) => setOut(e.target.value)} placeholder="Email to remove" aria-label="Email to remove" className="h-10 rounded-lg bg-white/5 ring-1 ring-white/10 px-3 outline-none min-w-0" /><button disabled={!out} onClick={() => post.mutate({ unsubscribe: out })} className={btn}>Remove</button>
       </div>
     </div>

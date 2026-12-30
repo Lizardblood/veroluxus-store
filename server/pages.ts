@@ -5,6 +5,8 @@ import { configData, homeData, productsData, productData, verification } from ".
 import { COLLECTIONS, collectionBySlug, HOME_META, NOT_FOUND_META, STATIC_META, PRODUCT_PARAMS, SITE_NAME, SITE_ORIGIN, paramsOf, productMeta, productPath, productsQs, shopHref, shopMeta, tidyTitle, plainTitle, type Meta, type QA } from "@shared/seo";
 import { GUIDES, guideBySlug, guideMeta } from "@shared/guides";
 import { OFF_DUTY } from "@shared/offduty";
+import { DOWNLOADS_META, FREE_META, deptMeta, faqFor, kitBySlug, kitMeta, kitPath, kitsOn, offersOn, type Kit } from "@shared/digital";
+import { productReviews } from "./community";
 
 export type Page = { status: number; redirect?: string; meta: Meta; data: [unknown[], unknown][]; ld: any[]; ssr: boolean };
 const abs = (p: string) => SITE_ORIGIN + p;
@@ -30,6 +32,15 @@ export function productLd(p: NonNullable<ReturnType<typeof productData>>) {
       ...(FINAL.has(p.category) ? {} : { hasMerchantReturnPolicy: { "@type": "MerchantReturnPolicy", applicableCountry: "US", returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow", merchantReturnDays: 14, returnMethod: "https://schema.org/ReturnByMail", returnFees: "https://schema.org/ReturnFeesCustomerResponsibility", restockingFee: { "@type": "MonetaryAmount", value: 7.95, currency: "USD" }, merchantReturnLink: abs("/returns") } }),
     },
   };
+}
+
+/** Downloads carry no shipping details. Printed items state their making time and delivery charge. */
+function kitLd(k: Kit, on: Record<string, boolean>) {
+  const list = offersOn(k, on), offers = list.map((o) => ({
+    "@type": "Offer", name: `${k.title}, ${o.name}`, url: abs(kitPath(k)), priceCurrency: "USD", price: o.price.toFixed(2), availability: "https://schema.org/InStock", itemCondition: "https://schema.org/NewCondition", seller: { "@id": abs("/#org") },
+    ...(o.kind === "digital" ? { availableDeliveryMethod: "https://schema.org/OnlineOnly", description: "Digital download. Nothing is shipped." } : { description: o.make, shippingDetails: { "@type": "OfferShippingDetails", shippingRate: { "@type": "MonetaryAmount", value: o.ship, currency: "USD" }, shippingDestination: { "@type": "DefinedRegion", addressCountry: "US" } } }),
+  }));
+  return { "@type": "Product", "@id": abs(kitPath(k)) + "#product", name: k.title, url: abs(kitPath(k)), sku: k.code + "-" + k.id, image: k.shots.map((s) => abs(s.src)), description: kitMeta(k, on).description, category: list.every((o) => o.kind === "digital") ? "Digital download" : "Nursing reference and stationery", brand: { "@type": "Brand", name: "Veroluxus" }, offers: offers.length === 1 ? offers[0] : offers };
 }
 
 export function resolvePage(path: string, search: string): Page {
@@ -80,6 +91,14 @@ export function resolvePage(path: string, search: string): Page {
     if (!g) return notFound();
     return page({ meta: guideMeta(g), ld: [crumbs([["Home", "/"], ["Guides", "/guides"], [g.h1, `/guides/${g.slug}`]]), { "@type": "Article", headline: g.h1, description: g.description, dateModified: g.updated, datePublished: g.published || g.updated, url: abs(`/guides/${g.slug}`), image: abs("/og.jpg?v=2"), author: { "@id": abs("/#org") }, publisher: { "@id": abs("/#org") } }, ...faqLd(g.faq)] });
   }
+  if (path === "/downloads") return page({ meta: DOWNLOADS_META, ssr: false });
+  if (/^\/digital(\/|$)/.test(path)) {
+    const d = configData().digital; if (!d?.live) return notFound();
+    if (path === "/digital") return page({ meta: { ...deptMeta(d.on), image: "/dp/d1-book.webp" }, ld: [crumbs([["Home", "/"], ["Digital & Print", "/digital"]]), { "@type": "CollectionPage", url: abs("/digital"), name: "Veroluxus Digital & Print", description: deptMeta(d.on).description, mainEntity: { "@type": "ItemList", itemListElement: kitsOn(d.on).map((k, i) => ({ "@type": "ListItem", position: i + 1, url: abs(kitPath(k)), name: k.title })) } }, ...faqLd(faqFor(d.on))] });
+    if (path === FREE_META.path) return page({ meta: { ...FREE_META, image: "/dp/flip-clip.webp" }, ld: [crumbs([["Home", "/"], ["Digital & Print", "/digital"], ["Free resources", FREE_META.path]])] });
+    const k = kitBySlug(path.slice(9)); if (!k || !offersOn(k, d.on).length) return notFound();
+    return page({ meta: kitMeta(k, d.on), data: [[["/api/digital/kit", k.slug], { reviews: productReviews(k.id) }]], ld: [crumbs([["Home", "/"], ["Digital & Print", "/digital"], [k.title, kitPath(k)]]), kitLd(k, d.on)] });
+  }
   if (STATIC_META[path]) return page({ meta: STATIC_META[path], ssr: path !== "/admin" && path !== "/staff" && path !== "/checkout", ld: path === "/guides" ? [crumbs([["Home", "/"], ["Guides", "/guides"]]), { "@type": "ItemList", itemListElement: GUIDES.map((g, i) => ({ "@type": "ListItem", position: i + 1, url: abs(`/guides/${g.slug}`), name: g.h1 })) }] : [] });
   if (/^\/order\/[^/]+$/.test(path)) return page({ meta: { path, noindex: true, title: `Your order | ${SITE_NAME}`, description: "Order status." }, ssr: false });
   return notFound();
@@ -87,7 +106,7 @@ export function resolvePage(path: string, search: string): Page {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const json = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-const ogImg = (src?: string) => (src?.includes("cdn.shopify.com") || src?.includes("/media/") ? `${src}${src.includes("?") ? "&" : "?"}width=1200` : abs("/og.jpg?v=2"));
+const ogImg = (src?: string) => (src?.includes("cdn.shopify.com") || src?.includes("/media/") ? `${src}${src.includes("?") ? "&" : "?"}width=1200` : src?.startsWith("/dp/") ? abs(src) : abs("/og.jpg?v=2"));
 
 export function headHtml(p: Page) {
   const m = p.meta, v = verification(), url = abs(m.path), im = ogImg(m.image);

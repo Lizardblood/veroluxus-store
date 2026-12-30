@@ -7,7 +7,7 @@ const GTID = "11890c64ca4c4dcbbfcf668ce7b5e061";
 
 function allowed() {
   if (!/(^|\.)veroluxus\.com$/.test(window.location.hostname) || adsOptedOut()) return false;
-  if (/^\/(admin|staff|preview)(\/|$)/.test(window.location.pathname)) return false;
+  if (/^\/(admin|staff|preview|downloads)(\/|$)/.test(window.location.pathname)) return false;
   return !new URLSearchParams(window.location.search).has("email"); // the pixel sends the full page address
 }
 

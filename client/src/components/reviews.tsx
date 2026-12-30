@@ -1,4 +1,5 @@
 import { showTitle } from "@shared/seo";
+import { isDept } from "@shared/digital";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { BadgeCheck, Star } from "lucide-react";
@@ -36,7 +37,7 @@ function ReviewItem({ number, email, l, done }: { number: string; email: string;
       {done || m.isSuccess ? <p className="text-sm text-[#F0D278] mt-2" role="status">Thank you for your review.</p> : (
         <form onSubmit={(e) => { e.preventDefault(); m.mutate(); }} className="mt-2">
           <div className="flex" role="radiogroup" aria-label="Rating">{[1, 2, 3, 4, 5].map((i) => <button type="button" key={i} role="radio" aria-checked={rating === i} aria-label={`${i} stars`} onClick={() => setRating(i)} className="h-11 w-10 grid place-items-center" data-testid={`star-${l.productId}-${i}`}><Star size={22} className={i <= rating ? "fill-[#D4AF37] text-[#D4AF37]" : "text-white/40"} /></button>)}</div>
-          {rating > 0 && <><textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={1500} aria-label="Your review" placeholder="How do the fit and fabric feel? (optional)" className="mt-2 w-full rounded-xl bg-white/5 ring-1 ring-white/10 p-3 text-sm outline-none focus:ring-[#D4AF37]" />
+          {rating > 0 && <><textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={1500} aria-label="Your review" placeholder={isDept(l.productId) ? "How is it working for you? (optional)" : "How do the fit and fabric feel? (optional)"} className="mt-2 w-full rounded-xl bg-white/5 ring-1 ring-white/10 p-3 text-sm outline-none focus:ring-[#D4AF37]" />
             <button disabled={m.isPending} className="mt-2 gold-bg rounded-full h-11 px-6 text-sm font-semibold disabled:opacity-50">Submit review</button></>}
           {m.isError && <p className="text-red-300 text-sm mt-2" role="alert">That didn't go through. Please try again.</p>}
         </form>

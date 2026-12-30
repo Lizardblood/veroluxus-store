@@ -11,7 +11,9 @@ import { communityRoutes, reviewedProducts } from "./community";
 import { offDutyRoutes } from "./offduty";
 import { stagingOffDuty } from "./staging";
 import { visitRoutes } from "./visits";
-import { partsOf, hasTap } from "./parts";
+import { partsOf, hasTap, rmfLines, isPrint, isDigital } from "./parts";
+import { digitalRoutes, downloadsOf } from "./digital";
+import { isDigitalItem } from "@shared/digital";
 import { placePart, shipPart, deliverPart } from "./ember";
 import { showTitle } from "@shared/seo";
 import { seoRoutes, seoOverview, runSeo, noteSearch, setVerification } from "./seo";
@@ -34,6 +36,10 @@ const checkoutSchema = z.object({
   acceptTerms: z.literal(true),
   fbp: z.string().max(200).optional(), fbc: z.string().max(300).optional(), adsOptOut: z.boolean().optional(),
 });
+
+/** Downloads need an email and a name, nothing else. */
+const digitalSchema = checkoutSchema.extend({ address1: z.string().optional(), city: z.string().optional(), state: z.string().optional(), zip: z.string().optional() });
+const onlyDigital = (items: any) => Array.isArray(items) && items.length > 0 && items.every((i) => isDigitalItem(Number(i?.productId), Number(i?.variantId)));
 
 /** After payment: server-side Purchase to Meta (deduped with the browser pixel by order number). */
 async function paidWithCapi(orderId: number, s: any) {
@@ -64,6 +70,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   emberRoutes(app, admin, STRIPE_KEY ? (p) => stripe(p) : null);
   communityRoutes(app, admin);
   offDutyRoutes(app, admin);
+  digitalRoutes(app, admin);
   void stagingOffDuty();
   visitRoutes(app, admin);
 
@@ -83,17 +90,18 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
 
   app.post("/api/quote", (req, res) => {
-    try { const q = priceCart(req.body.items || []); res.json({ subtotal: q.subtotal, shipping: q.shipping, total: q.total }); }
+    try { const q = priceCart(req.body.items || []); res.json({ subtotal: q.subtotal, shipping: q.shipping, total: q.total, ...(q.lines.some((l) => isPrint(l) || isDigital(l)) ? { wearShipping: q.wearShipping, printShipping: q.printShipping } : {}) }); }
     catch (e: any) { res.status(400).json({ message: e.message }); }
   });
 
   app.post("/api/checkout", async (req, res) => {
-    const parsed = checkoutSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ message: req.body?.acceptTerms !== true ? "Please agree to the Terms of Use and Return Policy to continue." : "Please check your shipping details." });
+    const parsed = (onlyDigital(req.body?.items) ? digitalSchema : checkoutSchema).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: req.body?.acceptTerms !== true ? "Please agree to the Terms of Use and Return Policy to continue." : onlyDigital(req.body?.items) ? "Please check your name and email." : "Please check your shipping details." });
     try {
       const priced = priceCart(parsed.data.items);
+      if (priced.lines.some((l) => l.comps?.some((c: any) => c.supplier === "Lulu")) && (parsed.data.phone || "").replace(/\D/g, "").length < 10) return res.status(400).json({ message: "Please add a phone number. The courier needs one for printed kits." });
       const order = createOrder(parsed.data, priced, STRIPE_KEY ? "stripe" : "test");
-      addLog(order.id, `Customer agreed to Terms of Use & Return Policy (${POLICY_VERSION}${hasTap(order) ? " with Off-Duty terms" : ""}) from IP ${String(req.headers["x-forwarded-for"] || req.ip || "").split(",")[0].trim()}`);
+      addLog(order.id, `Customer agreed to Terms of Use & Return Policy (${POLICY_VERSION}${order.items.some((l: any) => l.supplier === "Tapstitch") ? " with Off-Duty terms" : ""}) from IP ${String(req.headers["x-forwarded-for"] || req.ip || "").split(",")[0].trim()}`);
       emitOrder("order.created", order);
       if (!STRIPE_KEY) return res.json({ orderId: order.id, number: order.number, mode: "test" });
       const base = SITE_URL || req.headers.origin || "";
@@ -118,7 +126,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         params[`line_items[${i}][quantity]`] = "1";
         params[`line_items[${i}][price_data][currency]`] = "usd";
         params[`line_items[${i}][price_data][unit_amount]`] = String(Math.round(priced.shipping * 100));
-        params[`line_items[${i}][price_data][product_data][name]`] = "Shipping";
+        params[`line_items[${i}][price_data][product_data][name]`] = priced.printShipping ? "Shipping, including printed items" : "Shipping";
       }
       const s = await stripe("checkout/sessions", params);
       updateOrder(order.id, { stripe_session: s.id }, "Stripe checkout started");
@@ -158,7 +166,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (o.status === "pending_payment" && o.stripe_session && STRIPE_KEY) {
       try { const s = await stripe(`checkout/sessions/${o.stripe_session}`); if (s.payment_status === "paid") o = await paidWithCapi(o.id, s); } catch {}
     }
-    res.json({ number: o.number, status: o.status, items: o.items.map(({ cost, handle, baseCost, logo, addons, manualUpcharge, rawVariant, supplier, origin, supplierShipping, designRef, ...l }: any) => l), subtotal: o.subtotal, shipping: o.shipping, total: o.total, tracking: o.tracking, carrier: o.carrier, ...(hasTap(o) ? { shipments: customerShipments(o) } : {}), created_at: o.created_at, name: o.name, city: o.city, state: o.state, mode: o.payment_mode, id: o.id, reviewed: reviewedProducts(o.number) });
+    res.json({ number: o.number, status: o.status, items: o.items.map(({ cost, handle, baseCost, logo, addons, manualUpcharge, rawVariant, supplier, origin, supplierShipping, designRef, comps, files, shipEach, sku, ...l }: any) => l), subtotal: o.subtotal, shipping: o.shipping, total: o.total, tracking: o.tracking, carrier: o.carrier, ...(hasTap(o) ? { shipments: customerShipments(o) } : {}), ...(downloadsOf(o) ? { downloads: downloadsOf(o) } : {}), created_at: o.created_at, name: o.name, city: o.city, state: o.state, mode: o.payment_mode, id: o.id, reviewed: reviewedProducts(o.number) });
   });
 
   // ---------- Owner admin ----------

@@ -32,7 +32,7 @@ export function Header() {
   const [menu, setMenu] = useState(false);
   const { data: cfg } = useQuery<Config>({ queryKey: ["/api/config"] });
   const nav = [
-    ["Shop all", "/shop"], ["Scrub sets", "/collections/scrub-sets"], ["Women", "/collections/womens-scrubs"], ["Lab coats", "/collections/lab-coats"], ["Plus size", "/collections/plus-size-scrubs"], ...(cfg?.offDuty?.live ? [["Off-Duty", "/collections/off-duty"]] : []), ["Guides", "/guides"], ["Track order", "/track"],
+    ["Shop all", "/shop"], ["Scrub sets", "/collections/scrub-sets"], ["Women", "/collections/womens-scrubs"], ["Lab coats", "/collections/lab-coats"], ["Plus size", "/collections/plus-size-scrubs"], ...(cfg?.offDuty?.live ? [["Off-Duty", "/collections/off-duty"]] : []), ...(cfg?.digital?.live ? [["Digital & Print", "/digital"]] : []), ["Guides", "/guides"], ["Track order", "/track"],
   ];
   return (
     <header className="sticky top-0 z-40 bg-[#1E0A3E]/90 backdrop-blur border-b border-white/5">
@@ -40,7 +40,7 @@ export function Header() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <button className="lg:hidden p-2 -ml-2" onClick={() => setMenu(!menu)} aria-label="Menu" data-testid="button-menu">{menu ? <X size={22} /> : <Menu size={22} />}</button>
         <Link href="/" data-testid="link-home"><Logo /></Link>
-        <nav className="hidden lg:flex items-center gap-7 text-sm text-white/80">
+        <nav className={`hidden lg:flex items-center ${cfg?.digital?.live ? "gap-3.5 xl:gap-6 whitespace-nowrap max-xl:text-[13px]" : "gap-7"} text-sm text-white/80`}>
           {nav.map(([l, h]) => <Link key={h} href={h} className="hover:text-[#D4AF37] transition-colors" data-testid={`link-nav-${l}`}>{l}</Link>)}
         </nav>
         <div className="flex items-center gap-1">
@@ -108,7 +108,7 @@ export function Footer() {
   const [loc] = useLocation();
   return (
     <footer className="mt-24 border-t border-white/5 bg-[#1E0A3E]">
-      {!/^\/(checkout|admin|staff)/.test(loc) && <EmailSignup />}
+      {!/^\/(checkout|admin|staff|downloads|digital$|digital\/free)/.test(loc) && <EmailSignup />}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 grid gap-10 grid-cols-2 md:grid-cols-5">
         <div className="col-span-2">
           <Logo />
@@ -118,6 +118,7 @@ export function Footer() {
         <div className="text-sm space-y-2.5">
           <div className="font-display text-[#D4AF37] text-xs tracking-[0.2em] mb-3">SHOP</div>
           {["scrub-sets", "scrub-tops", "scrub-pants", "scrub-jackets", "lab-coats", "jogger-scrubs", "plus-size-scrubs", ...(cfg?.offDuty?.live ? ["off-duty"] : [])].map((x) => collectionBySlug(x)!).map((c) => <Link key={c.slug} href={`/collections/${c.slug}`} className="block text-white/65 hover:text-white">{c.label}</Link>)}
+          {cfg?.digital?.live && <Link href="/digital" className="block text-white/65 hover:text-white" data-testid="link-footer-digital">Digital & Print</Link>}
         </div>
         <div className="text-sm space-y-2.5">
           <div className="font-display text-[#D4AF37] text-xs tracking-[0.2em] mb-3">BROWSE</div>

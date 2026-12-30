@@ -7,6 +7,7 @@ import { productReviews, latestReviews } from "./community";
 import { offDutyLive, offDutySold, offDutyReturns, offDutyInfo } from "./offduty";
 import { OFF_DUTY, isOffDuty } from "@shared/offduty";
 import { HOODIE_COPY } from "@shared/hoodies";
+import { digitalState } from "./digital";
 
 /** Owner switch: the stitched-logo wording shows only once the supplier has confirmed the embroidery. */
 export const logoCopyOn = () => getSetting("logo_copy", "") === "1";
@@ -35,7 +36,7 @@ export function trendingIds(limit: number) {
 
 export function configData() {
   const p = pricing();
-  return { storeName: process.env.STORE_NAME || "Veroluxus Scrubs", livepayments: !!process.env.STRIPE_SECRET_KEY, freeShipOver: p.freeShipOver, shippingFee: p.shippingFee, metaPixelId: pixelId() || null, ...(offDutySold() ? { offDuty: { live: offDutyLive(), returns: offDutyReturns() } } : {}) };
+  return { storeName: process.env.STORE_NAME || "Veroluxus Scrubs", livepayments: !!process.env.STRIPE_SECRET_KEY, freeShipOver: p.freeShipOver, shippingFee: p.shippingFee, metaPixelId: pixelId() || null, ...(offDutySold() ? { offDuty: { live: offDutyLive(), returns: offDutyReturns() } } : {}), ...(digitalState().live ? { digital: digitalState() } : {}) };
 }
 
 export function homeData() {
