@@ -45,5 +45,6 @@ Real page addresses. Public pages are drawn on the server (`server/pages.ts`) an
 - Printer keys, set on Render: `LULU_CLIENT_KEY`, `LULU_CLIENT_SECRET`, `LULU_ENV` (`sandbox` or `live`), optional `LULU_KIT_SKU`; `PRINTFUL_API_KEY`. Without them, items wait as "To place" and are ordered by hand. Preview orders never reach a live printer.
 - Webhooks: Lulu `/api/print/lulu` (signature checked), Printful `/api/print/printful/:sig` (signed address). Status is also checked every 20 minutes, so a missed webhook only delays tracking.
 - If a printer refuses an order, the owner gets an email and the order shows the reason. Check the printer's site first, then use "Send to printer again".
+- The All-Specialty Bundle (910004, $59) is the Med-Surg kit plus every specialty add-on, sold on this site only, never on Etsy. It reuses their files. When a new add-on ships, add its files, its key in `ALL.parts` and its name in `FILE_KIT`.
 - Badge cards are ordered by hand at Scrub Pocket; print files are linked in `/admin`.
 - Never seed reviews, never change the disclaimer wording, and never add a clinical value without its source on the page.

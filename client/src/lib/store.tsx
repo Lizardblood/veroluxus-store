@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { BUMP, isDept, isDigitalItem, type DigitalState } from "@shared/digital";
+import { ALL, BUMP, inAll, isDept, isDigitalItem, type DigitalState } from "@shared/digital";
 
 export type CartLine = { key: string; productId: number; variantId: number; attrs?: Record<string, string>; title: string; variantTitle: string; image: string; price: number; qty: number; /** Display only: the picked color, for the bag thumbnail. */ hex?: string };
 type Ctx = {
@@ -23,6 +23,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setLines((prev) => {
       // A download is bought once. The checkout add-on is the same kit, so the two never sit in the bag together.
       if (isDigitalItem(l.productId, l.variantId) && prev.some((p) => p.key === l.key || (l.productId === BUMP.id && p.productId === BUMP.id && isDigitalItem(p.productId, p.variantId)))) return prev;
+      // The All-Specialty Bundle replaces the downloads it already contains.
+      if (l.productId === ALL.id) return [...prev.filter((p) => !inAll(p.productId, p.variantId)), l];
+      if (inAll(l.productId, l.variantId) && prev.some((p) => p.productId === ALL.id)) return prev;
       const ex = prev.find((p) => p.key === l.key);
       return ex ? prev.map((p) => (p.key === l.key ? { ...p, qty: Math.min(50, p.qty + l.qty) } : p)) : [...prev, l];
     });

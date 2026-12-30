@@ -7,7 +7,7 @@ import { offDutyLine } from "./offduty";
 import { isTap, hasTap, isDigital, isPrint, rmfLines, partsOf, partLines, tapCost } from "./parts";
 import { digitalLine, printShipping, printCost, digitalPaid, downloadLink } from "./digital";
 import { sendToPrinters } from "./print";
-import { DISCLAIMER, DIGITAL_REFUND, PRINT_REFUND, isDept, isDigitalItem } from "@shared/digital";
+import { DISCLAIMER, DIGITAL_REFUND, PRINT_REFUND, ALL, inAll, isDept, isDigitalItem } from "@shared/digital";
 import { isOffDuty, returnsText } from "@shared/offduty";
 
 export const STORE_NAME = process.env.STORE_NAME || "Veroluxus Scrubs";
@@ -43,6 +43,7 @@ export function updateOrder(id: number, fields: Record<string, any>, msg?: strin
 export function priceCart(items: { productId: number; variantId: number; qty: number; attrs?: Record<string, string> }[]) {
   const lines: any[] = [];
   if (items.some((i) => i.productId === 910001 && i.variantId === 3) && items.some((i) => i.productId === 910001 && i.variantId === 1)) throw new Error("The Med-Surg kit download is in your bag twice. Please remove one.");
+  if (items.some((i) => i.productId === ALL.id) && items.some((i) => inAll(i.productId, i.variantId))) throw new Error("The All-Specialty Bundle already includes another download in your bag. Please remove one.");
   const physical = items.some((it) => !isDigitalItem(it.productId, it.variantId));
   for (const it of items) {
     if (isDept(it.productId)) { lines.push(digitalLine(it, physical)); continue; }

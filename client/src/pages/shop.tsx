@@ -22,7 +22,7 @@ import { guideBySlug } from "@shared/guides";
 import { isOffDuty, POLICY } from "@shared/offduty";
 import { HOODIE_COPY, WHY, SIZING } from "@shared/hoodies";
 import { odViews, printsOf } from "@shared/prints";
-import { BUMP, DIGITAL_REFUND, PRINT_REFUND, isDept, isDigitalItem, kitById, offerOf } from "@shared/digital";
+import { ALL, BUMP, DIGITAL_REFUND, PRINT_REFUND, isDept, isDigitalItem, kitById, offerOf } from "@shared/digital";
 import { DownloadList } from "@/pages/digital";
 
 const wrap = "max-w-7xl mx-auto px-4 sm:px-6";
@@ -480,7 +480,7 @@ export function CartDrawer() {
 function Bump({ on }: { on: boolean }) {
   const cart = useCart(), kit = kitById(BUMP.id)!, full = kit.offers[0].price;
   const [gone, setGone] = useState(() => { try { return sessionStorage.getItem("vx_nobump") === "1"; } catch { return false; } });
-  if (!on || gone || cart.lines.some((l) => l.productId === BUMP.id && isDigitalItem(l.productId, l.variantId))) return null;
+  if (!on || gone || cart.lines.some((l) => l.productId === ALL.id || l.productId === BUMP.id && isDigitalItem(l.productId, l.variantId))) return null;
   return (
     <div className="mt-6 border-t border-white/10 pt-5 flex gap-4" data-testid="card-bump">
       <img src={`/dp/${kit.hero}-640.webp`} alt="" className="w-16 h-20 rounded-md object-cover shrink-0" />

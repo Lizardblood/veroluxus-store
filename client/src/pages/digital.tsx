@@ -12,7 +12,7 @@ import { useMeta } from "@/lib/meta";
 import { Faq } from "@/pages/guides";
 import { Reviews, type Review } from "@/components/reviews";
 import NotFound from "@/pages/not-found";
-import { CREDIBILITY, DIGITAL_REFUND, DISCLAIMER, DOWNLOADS_META, EDITION, FREE_META, LICENSE, PREVIEW_NOTE, PRINT_REFUND, PRINT_SPEC, UPDATES, deptMeta, faqFor, fileInfo, kitBySlug, kitMeta, kitPath, kitsOn, offersOn, printOn, type Kit, type Offer } from "@shared/digital";
+import { CREDIBILITY, DIGITAL_REFUND, DISCLAIMER, DOWNLOADS_META, EDITION, FREE_META, LICENSE, PREVIEW_NOTE, PRINT_REFUND, PRINT_SPEC, UPDATES, deptMeta, faqFor, filesInfo, kitBySlug, kitMeta, kitPath, kitsOn, offersOn, printOn, type Kit, type Offer } from "@shared/digital";
 
 const wrap = "max-w-7xl mx-auto px-4 sm:px-6";
 const goldBtn = "gold-bg font-semibold rounded-full px-7 h-12 inline-flex items-center justify-center gap-2 hover:brightness-110 transition disabled:opacity-50";
@@ -209,7 +209,7 @@ export function KitPage({ slug }: { slug: string }) {
           <section className="mt-10"><h2 className={h2}>What's inside</h2><p className="text-sm text-white/65 mt-2">{k.insideNote}</p>
             <dl className="mt-4 border-t border-white/10">{k.inside.map((x) => <div key={x.t} className="border-b border-white/10 py-4"><dt className="flex justify-between gap-5 text-[15px]"><b className="font-semibold">{x.t}</b>{x.n && <span className="text-[#F0D278] text-right text-sm shrink-0 max-w-[45%]">{x.n}</span>}</dt><dd className="text-sm text-white/65 leading-relaxed mt-1.5">{x.d}</dd></div>)}</dl>
           </section>
-          {files && <section className="mt-10"><h2 className={h2}>In the download</h2><ul className="mt-4 space-y-3">{files.map((f) => { const i = fileInfo(f); return <li key={f} className="flex gap-3 text-sm"><Check size={17} className="text-[#D4AF37] shrink-0 mt-0.5" /><span><b className="font-semibold">{i.name}</b> <span className="text-white/65">{i.note}</span></span></li>; })}</ul></section>}
+          {files && <section className="mt-10"><h2 className={h2}>In the download</h2><ul className="mt-4 space-y-3">{filesInfo(files).map((i) => <li key={i.file} className="flex gap-3 text-sm"><Check size={17} className="text-[#D4AF37] shrink-0 mt-0.5" /><span><b className="font-semibold">{i.name}</b> <span className="text-white/65">{i.note}</span></span></li>)}</ul></section>}
           {(book || k.id === 910001 || k.id === 910007) && offers.some((x) => x.kind === "print") && <section className="mt-10"><h2 className={h2}>The Printed Edition</h2><p className="text-sm text-white/75 leading-relaxed mt-3">{PRINT_SPEC}</p><p className="text-sm text-white/75 leading-relaxed mt-2">{offers.find((x) => x.kind === "print")!.make}</p></section>}
           <section className="mt-10"><h2 className={h2}>{k.clinical ? "Sources and updates" : "Good to know"}</h2><div className="mt-3 text-sm text-white/75 leading-relaxed space-y-2.5"><p className="font-semibold text-white">{EDITION}</p>{k.clinical && <p>{CREDIBILITY}</p>}{files && <><p>{UPDATES}</p><p>{LICENSE}</p></>}{k.brain && <p>Every report sheet carries this footer: “NO patient identifiers beyond initials — shred after every shift.”</p>}</div></section>
         </div>
@@ -228,7 +228,7 @@ function Choice({ o, sel, pick }: { o: Offer; sel: boolean; pick: () => void }) 
   return (
     <label className={`flex items-center gap-3.5 rounded-xl px-4 min-h-[64px] py-3 cursor-pointer ring-1 focus-within:ring-2 focus-within:ring-[#F0D278] ${sel ? "ring-[#D4AF37] bg-[#D4AF37]/10" : "ring-white/15 hover:ring-white/40"}`} data-testid={`choice-${o.key}-${o.v}`}>
       <input type="radio" name="format" checked={sel} onChange={pick} className="accent-[#D4AF37] [color-scheme:dark] w-[18px] h-[18px] shrink-0" />
-      <span className="flex-1"><b className="font-semibold">{o.label}</b><span className="block text-xs text-white/65 mt-0.5">{o.kind === "digital" ? "Instant, printable and fillable" : o.key.startsWith("p3") ? "Double-sided plastic" : o.key === "p2" ? "40 tear-off sheets" : o.key === "b1" ? "Kit, pad and three cards" : "Bound, full color, made to order"}</span></span>
+      <span className="flex-1"><b className="font-semibold">{o.label}</b><span className="block text-xs text-white/65 mt-0.5">{o.kind === "digital" ? "Instant, printable and fillable" : o.key.startsWith("p3") ? "Double-sided plastic" : o.key === "p2" ? "40 letter-size sheets" : o.key === "b1" ? "Kit, pad and three cards" : "Bound, full color, made to order"}</span></span>
       <span className="font-semibold text-[#D4AF37]" data-testid={`price-${o.key}-${o.v}`}>{price(o.price)}</span>
     </label>
   );

@@ -29,7 +29,7 @@ export type Kit = {
 const shot = (f: string, alt: string) => ({ src: `/dp/${f}.webp`, alt });
 const pv = (k: string, alts: string[]) => alts.map((alt, i) => ({ src: `/dp/${k}-p${i + 1}.webp`, alt }));
 const kitPrint = (sku: string, title: string): Comp => ({ supplier: "Lulu", sku, title, qty: 1 });
-const PAD: Comp = { supplier: "Printful", sku: "pad", title: "Report-Sheet Pad, 40 sheets", qty: 1 };
+const PAD: Comp = { supplier: "Printful", sku: "pad", title: "Report-Sheet Pad, 40 sheets, letter size", qty: 1 };
 const CARD = (k: "vitals" | "labs" | "sbar", n: string): Comp => ({ supplier: "ScrubPocket", sku: k, title: `Badge card: ${n}`, qty: 1 });
 const CARDS = [CARD("vitals", "Adult Vital Signs"), CARD("labs", "Electrolytes & Kidney"), CARD("sbar", "SBAR & Before You Call")];
 export const SHIP = { kit: 13.74, pad: 6.49, cards: 1.99 };
@@ -47,7 +47,7 @@ export const KITS: Kit[] = [
     meta: "60-page med-surg shift kit for new nurses: 4, 5 and 6-patient report sheets, SBAR scripts, 24 charting phrases, a 90-day tracker and badge cards. Download or printed.",
     hero: "d1-book",
     shots: [shot("d1-book", "First 90 Days Med-Surg Shift Kit with a coil binding, beside a stethoscope"), shot("d1-clip", "4-patient report sheet on a clipboard"), shot("d1-tablet", "The fillable report sheet open on a tablet, with sample entries typed in"), shot("d1-fan", "Pages from the kit: call scripts, dot phrases, a tracker week and the flip-schedule planner")],
-    previews: pv("d1", ["4-patient report sheet", "5-patient shift timeline", "SBAR worksheet", "Call the Provider scripts 1 and 2", "Head-to-toe charting phrases", "Tracker, week 2", "Skills sign-off", "Badge cards, set 1", "Flip-schedule planner", "The sleep protocol"]),
+    previews: pv("d1", ["4-patient report sheet", "5-patient med-surg timeline", "SBAR worksheet", "Call the Provider scripts 1 and 2", "Head-to-toe charting phrases", "Tracker, week 2", "Skills sign-off", "Badge cards, set 1", "Flip-schedule planner", "The sleep protocol"]),
     insideNote: "60 pages in six parts.",
     inside: [
       { t: "Report sheets", n: "9 pages", d: "Layouts for 4, 5 and 6 patients, each with a shift timeline for the back. Plus a single-patient deep sheet and the ten questions to ask in report." },
@@ -62,7 +62,7 @@ export const KITS: Kit[] = [
       { v: 2, key: "p1", kind: "print", label: "Printed Edition", name: "Printed Edition", price: 74.99, comps: [kitPrint("d1", "First 90 Days: Med-Surg Shift Kit, Printed Edition")], make: MADE_KIT, ship: SHIP.kit, max: 4 },
       { v: 3, key: "bump", kind: "digital", label: "Download", name: "Download, added at checkout", price: 19, files: ["d1-digital.pdf", "d1-fill.pdf", "d1-dot-phrases.txt"], max: 1 },
     ],
-    clinical: true, brain: true, related: ["full-shift-bundle", "er-add-on", "icu-add-on"],
+    clinical: true, brain: true, related: ["all-specialty-bundle", "full-shift-bundle", "badge-cards"],
   },
   {
     id: 910002, slug: "er-add-on", code: "D2", audience: "Emergency nurses",
@@ -82,7 +82,7 @@ export const KITS: Kit[] = [
       { t: "ER badge cards", n: "2 pages", d: "6 double-sided cards to print and cut, each with its source." },
     ],
     offers: [{ v: 1, key: "er", kind: "digital", label: "Download", name: "Download", price: 14, files: ["er-digital.pdf", "er-fill.pdf", "er-dot-phrases.txt"], max: 1 }],
-    clinical: true, brain: true, related: ["first-90-days-med-surg-shift-kit", "icu-add-on", "badge-cards"],
+    clinical: true, brain: true, related: ["all-specialty-bundle", "first-90-days-med-surg-shift-kit", "icu-add-on"],
   },
   {
     id: 910003, slug: "icu-add-on", code: "D2", audience: "Intensive care nurses",
@@ -102,7 +102,25 @@ export const KITS: Kit[] = [
       { t: "ICU badge cards", n: "2 pages", d: "6 double-sided cards to print and cut, each with its source." },
     ],
     offers: [{ v: 1, key: "icu", kind: "digital", label: "Download", name: "Download", price: 14, files: ["icu-digital.pdf", "icu-fill.pdf", "icu-dot-phrases.txt"], max: 1 }],
-    clinical: true, brain: true, related: ["first-90-days-med-surg-shift-kit", "er-add-on", "badge-cards"],
+    clinical: true, brain: true, related: ["all-specialty-bundle", "first-90-days-med-surg-shift-kit", "er-add-on"],
+  },
+  {
+    id: 910004, slug: "all-specialty-bundle", code: "D3", audience: "Nurses who move between units",
+    title: "All-Specialty Bundle", h1: "All-Specialty Bundle",
+    tagline: "Med-surg, ER and ICU. One download.",
+    short: "The full Med-Surg Shift Kit with the Emergency and ICU add-ons. Sold only here on our site.",
+    meta: "The First 90 Days Med-Surg Shift Kit with the Emergency and ICU add-ons: 100 pages of report sheets, call scripts, charting phrases and badge cards. Instant download.",
+    hero: "all-fan",
+    shots: [shot("all-fan", "Covers of the Med-Surg Shift Kit, the Emergency Add-On and the ICU Add-On"), shot("d1-clip", "Med-Surg Shift Kit: 4-patient report sheet on a clipboard"), shot("er-clip", "Emergency Add-On: four-room report sheet on a clipboard"), shot("icu-clip", "ICU Add-On: two-patient report sheet on a clipboard")],
+    previews: [["d1-p1", "Med-surg: 4-patient report sheet"], ["d1-p4", "Med-surg: call scripts 1 and 2"], ["er-p1", "ER: report sheet, four rooms"], ["er-p2", "ER: triage notes"], ["icu-p1", "ICU: report sheet, two patients"], ["icu-p2", "ICU: hourly sheet"]].map(([f, alt]) => shot(f, alt)),
+    insideNote: "100 pages across three kits, each in its own files.",
+    inside: [
+      { t: "First 90 Days: Med-Surg Shift Kit", n: "60 pages · $29 alone", d: "Report sheets for 4, 5 and 6 patients, ten call scripts, 24 charting phrases, a 12-week tracker, 12 badge cards and the night-shift module." },
+      { t: "Emergency Add-On", n: "20 pages · $14 alone", d: "Room-based report sheets, a resuscitation sheet, triage notes, six call scripts, 12 charting phrases and 6 badge cards." },
+      { t: "ICU Add-On", n: "20 pages · $14 alone", d: "Two-patient and hourly sheets, a drip, line and ventilator check, six call scripts, 12 charting phrases and 6 badge cards." },
+    ],
+    offers: [{ v: 1, key: "all", kind: "digital", label: "Download", name: "Download", price: 59, files: ["d1", "er", "icu"].flatMap((k) => [`${k}-digital.pdf`, `${k}-fill.pdf`, `${k}-dot-phrases.txt`]), max: 1 }],
+    clinical: true, brain: true, related: ["first-90-days-med-surg-shift-kit", "er-add-on", "icu-add-on"],
   },
   {
     id: 910005, slug: "specialty-badge-card-report-sheet-pack", code: "D4", audience: "Nurses who float",
@@ -173,16 +191,16 @@ export const KITS: Kit[] = [
     id: 910008, slug: "report-sheet-pads", code: "P2", audience: "Every shift",
     title: "Report-Sheet Pad", h1: "Report-Sheet Pad",
     tagline: "Tear one off. Start your shift.",
-    short: "Our 5-patient report sheet as a 40-sheet tear-off pad.",
-    meta: "Nurse report-sheet pad: 40 tear-off sheets with a 5-patient layout, printed to order. Shred after every shift.",
+    short: "40 tear-off sheets, letter size (8.5 × 11 in), printed with our 5-patient report sheet.",
+    meta: "Nurse report-sheet pad: 40 letter-size (8.5 × 11 in) tear-off sheets with a 5-patient layout, printed to order. Shred after every shift.",
     hero: "pad",
     shots: [shot("pad", "Tear-off pad printed with the 5-patient report sheet"), shot("pad-clip", "The 5-patient sheet on a clipboard")],
-    previews: [], insideNote: "40 sheets, one layout.",
+    previews: [], insideNote: "40 letter-size sheets, one layout.",
     inside: [
       { t: "The sheet", n: "40 sheets", d: "Our 5-patient report layout: one band for each patient, with room for vitals, lines, labs and the plan." },
-      { t: "The pad", d: "8.5 × 11 in, printed on one side, with a hard cardboard back. Sheets tear off one at a time." },
+      { t: "The pad", d: "Letter size, 8.5 × 11 in, printed on one side, with a hard cardboard back. Sheets tear off one at a time." },
     ],
-    offers: [{ v: 1, key: "p2", kind: "print", label: "One pad", name: "40 sheets", price: 24.99, comps: [PAD], make: MADE_PAD, ship: SHIP.pad, max: 4 }],
+    offers: [{ v: 1, key: "p2", kind: "print", label: "One pad", name: "40 sheets, letter size", price: 24.99, comps: [PAD], make: MADE_PAD, ship: SHIP.pad, max: 4 }],
     clinical: false, brain: true, related: ["first-90-days-med-surg-shift-kit", "badge-cards", "full-shift-bundle"],
   },
   {
@@ -216,11 +234,11 @@ export const KITS: Kit[] = [
     meta: "The Full Shift Bundle: printed First 90 Days Med-Surg Shift Kit, a 40-sheet report pad and three laminated badge cards, $99.",
     hero: "bundle",
     shots: [shot("bundle", "The printed kit, report-sheet pad and three badge cards together"), shot("d1-book", "Printed First 90 Days Med-Surg Shift Kit"), shot("pad", "Report-sheet pad"), shot("card-vitals", "Badge card on a reel")],
-    previews: pv("d1", ["4-patient report sheet", "5-patient shift timeline", "SBAR worksheet", "Call the Provider scripts 1 and 2"]),
+    previews: pv("d1", ["4-patient report sheet", "5-patient med-surg timeline", "SBAR worksheet", "Call the Provider scripts 1 and 2"]),
     insideNote: "Three printed items. They're made in different places, so they arrive in separate packages.",
     inside: [
       { t: "First 90 Days: Med-Surg Shift Kit, Printed Edition", n: "$74.99 on its own", d: PRINT_SPEC },
-      { t: "Report-Sheet Pad", n: "$24.99 on its own", d: "40 tear-off sheets with the 5-patient layout." },
+      { t: "Report-Sheet Pad", n: "$24.99 on its own", d: "40 letter-size tear-off sheets with the 5-patient layout." },
       { t: "Badge-card set", n: "$24.99 on its own", d: "Three double-sided plastic cards: vital signs, electrolytes and kidney, SBAR." },
     ],
     note: "$74.99 + $24.99 + $24.99 separately, which adds up to $124.97. The bundle is $99.",
@@ -233,6 +251,9 @@ export const kitById = (id: number) => KITS.find((k) => k.id === id);
 export const offerOf = (id: number, v: number) => { const kit = kitById(id), offer = kit?.offers.find((o) => o.v === v); return kit && offer ? { kit, offer } : null; };
 export const isDigitalItem = (id: number, v: number) => offerOf(id, v)?.offer.kind === "digital";
 export const BUMP = { id: 910001, v: 3, price: 19 };
+/** The bundle holds these same files, so neither the bag nor checkout lets someone pay for them twice. */
+export const ALL = { id: 910004, parts: ["d1", "bump", "er", "icu"] };
+export const inAll = (id: number, v: number) => ALL.parts.includes(offerOf(id, v)?.offer.key || "");
 export const kitPath = (k: Kit) => `/digital/${k.slug}`;
 
 /** What each file is, in the customer's words. */
@@ -245,6 +266,13 @@ export const FILES: Record<string, { name: string; note: string }> = {
   "pay-package.xlsx": { name: "Pay-package worksheet", note: "Excel, with the math built in." },
 };
 export const fileInfo = (f: string) => FILES[f.slice(f.indexOf("-") + 1)];
+
+const FILE_KIT: Record<string, string> = { d1: "Med-Surg", er: "Emergency", icu: "ICU" };
+/** File details for one purchase. When it spans several kits, each name says which kit it belongs to. */
+export const filesInfo = (list: string[]) => {
+  const kit = (f: string) => f.slice(0, f.indexOf("-")), many = new Set(list.map(kit)).size > 1;
+  return list.map((f) => { const i = fileInfo(f); return { file: f, ...i, name: many ? `${FILE_KIT[kit(f)]}: ${i.name}` : i.name }; });
+};
 
 export const FAQ: QA[] = [
   { q: "When do my files arrive?", a: "Right after payment. The download buttons are on your confirmation page, and we email you a link to the same files. Each file can be downloaded 5 times over 30 days, and you can renew that yourself from the download page." },

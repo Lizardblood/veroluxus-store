@@ -12,7 +12,7 @@ import { addSubscriber, limiter, productReviews } from "./community";
 import { addLog, getOrderByNumber, sendEmail, supportReplyTo } from "./orders";
 import { isDigital } from "./parts";
 import { artUrl, luluReady, printfulReady, printRoutes, retryPrint } from "./print";
-import { KITS, kitById, kitBySlug, offerOf, fileInfo, DL_DAYS, DL_LIMIT, DISCLAIMER, type DigitalState } from "@shared/digital";
+import { KITS, kitById, kitBySlug, offerOf, filesInfo, DL_DAYS, DL_LIMIT, DISCLAIMER, type DigitalState } from "@shared/digital";
 
 const SITE = (process.env.SITE_URL || "https://www.veroluxus.com").replace(/\/$/, "");
 const load = <T,>(k: string, d: T): T => { try { return JSON.parse(getSetting(k, "")) as T; } catch { return d; } };
@@ -99,7 +99,7 @@ export function downloadsOf(o: any) {
   const d = dlOf(o), open = Date.parse(d.exp) > Date.now();
   return {
     number: o.number, token: d.t, expires: d.exp, open, limit: DL_LIMIT, canRenew: d.renewed < RENEWALS,
-    kits: o.items.filter(isDigital).map((l: any) => ({ title: l.title, files: (l.files as string[]).map((f) => ({ file: f, ...fileInfo(f), ext: f.split(".").pop()!.toUpperCase(), left: open ? Math.max(0, DL_LIMIT - (d.used[f] || 0)) : 0 })) })),
+    kits: o.items.filter(isDigital).map((l: any) => ({ title: l.title, files: filesInfo(l.files).map((f) => ({ ...f, ext: f.file.split(".").pop()!.toUpperCase(), left: open ? Math.max(0, DL_LIMIT - (d.used[f.file] || 0)) : 0 })) })),
   };
 }
 /** The link that goes in emails. The secret part follows the #, so browsers never send it to ad tools or server logs. */
